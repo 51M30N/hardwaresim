@@ -1,0 +1,974 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulateur PIXLED</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Établi de régie : appareil à gauche, son interface web au centre, le réseau à droite */
+  --bg: #e4e7ea;
+  --panel: #f7f8f9;
+  --ink: #1b2026;
+  --muted: #5d6670;
+  --line: #c9ced4;
+  --accent: #1f56c8;
+  --housing: #2c3136;
+  --f-isole: #1f56c8;
+  --f-control: #7a3fc4;
+  --f-groupe: #c46a12;
+  --f-broadcast: #0d8577;
+  --f-dev: #2f7d32;
+  --f-in: #5d6670;
+  --err: #b3261e;
+  --font-display: "IBM Plex Sans Condensed", "Arial Narrow", sans-serif;
+  --font-body: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.45; }
+button, input, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+code { font-family: var(--font-mono); font-size: .92em; }
+
+header.top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; padding: 16px 20px 6px; }
+header.top h1 { font-family: var(--font-display); font-size: 26px; margin: 0; letter-spacing: .01em; text-wrap: balance; }
+header.top .sub { color: var(--muted); font-size: 14px; }
+.hints { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 0 20px 12px; color: var(--muted); font-size: 13px; }
+.hints kbd { font-family: var(--font-mono); font-size: 12px; background: var(--panel); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; color: var(--ink); }
+
+main.bench { display: grid; gap: 16px; padding: 0 20px 24px; grid-template-columns: minmax(280px, 340px) minmax(320px, 400px) minmax(360px, 1fr); align-items: start; }
+@media (max-width: 1180px) { main.bench { grid-template-columns: minmax(280px, 1fr) minmax(320px, 1fr); } .col-osc { grid-column: 1 / -1; } }
+@media (max-width: 720px) { main.bench { grid-template-columns: 1fr; padding: 0 16px 24px; } header.top, .hints { padding-left: 16px; padding-right: 16px; } }
+
+.col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+.card h2 { font-family: var(--font-display); font-size: 17px; margin: 0 0 10px; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.card h2 small { font-family: var(--font-body); font-weight: 400; font-size: 12px; color: var(--muted); }
+
+.housing { background: linear-gradient(160deg, #363c42, var(--housing) 60%); border-radius: 22px; padding: 18px 14px 16px; color: #e8ecef; box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 6px 14px rgba(0,0,0,.18); position: relative; }
+.housing .brand { font-family: var(--font-display); letter-spacing: .22em; font-size: 12px; color: #aab3bb; text-align: center; margin-bottom: 14px; }
+.housing.off .live { opacity: .4; }
+.housing .state-line { margin-top: 12px; font-family: var(--font-mono); font-size: 12px; color: #c9d0d6; text-align: center; min-height: 18px; }
+.lbl { font-size: 11px; color: #aab3bb; text-align: center; font-family: var(--font-mono); }
+.hbtn { width: 58px; height: 58px; border-radius: 50%; border: none; cursor: pointer; touch-action: none;
+  background: radial-gradient(circle at 40% 35%, #f3f5f6, #b9c0c6 75%); box-shadow: 0 4px 0 #7e868d, 0 6px 10px rgba(0,0,0,.35); }
+.hbtn.pressed { transform: translateY(3px); box-shadow: 0 1px 0 #7e868d, 0 2px 4px rgba(0,0,0,.35); }
+.toggle { display: inline-flex; border: 1px solid #586068; border-radius: 8px; overflow: hidden; }
+.toggle button { background: #3a4046; border: none; color: #c9d0d6; padding: 5px 12px; cursor: pointer; font-family: var(--font-mono); font-size: 12px; }
+.toggle button[aria-pressed="true"] { background: #e8ecef; color: #1b2026; }
+
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; font-size: 13px; margin: 0; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; font-family: var(--font-mono); font-size: 12.5px; overflow-wrap: anywhere; }
+.pill { display: inline-block; font-size: 11.5px; font-family: var(--font-mono); padding: 1px 7px; border-radius: 99px; border: 1px solid currentColor; }
+.pill.on { color: var(--f-broadcast); } .pill.off { color: var(--muted); } .pill.warn { color: var(--f-groupe); }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.btn { background: var(--accent); color: #fff; border: 1px solid var(--accent); border-radius: 6px; padding: 6px 12px; cursor: pointer; font-size: 14px; }
+.btn.ghost { background: transparent; color: var(--accent); }
+.btn.danger { background: transparent; color: var(--err); border-color: var(--err); }
+.btn.small { padding: 3px 9px; font-size: 13px; }
+label.check { display: flex; gap: 8px; align-items: flex-start; font-size: 13.5px; }
+label.check input { margin-top: 3px; }
+.note { font-size: 12.5px; color: var(--muted); margin: 8px 0 0; }
+.field { display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
+.field input, .field select { padding: 5px 7px; border: 1px solid var(--line); border-radius: 6px; background: #fff; font-family: var(--font-mono); font-size: 13px; }
+
+/* Téléphone */
+.phone { background: #15181b; border-radius: 30px; padding: 12px 10px 14px; box-shadow: 0 8px 18px rgba(0,0,0,.2); }
+.addr { display: flex; align-items: center; gap: 6px; background: #2a2f34; color: #d8dde2; border-radius: 10px; padding: 5px 8px; font-family: var(--font-mono); font-size: 12px; margin-bottom: 8px; }
+.addr button { background: none; border: none; color: #d8dde2; cursor: pointer; padding: 0 4px; font-size: 14px; }
+.addr .url { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.screen { position: relative; border-radius: 14px; overflow: hidden; height: 620px; background: #fff; }
+.screen .scroll { position: absolute; inset: 0; overflow-y: auto; }
+.phone-caption { color: #9aa3ab; font-size: 12px; text-align: center; margin-top: 8px; }
+.esp { min-height: 620px; }
+.esp.plain { background: #fff; text-align: left; font-family: "Times New Roman", serif; padding: 10px; color: #000; white-space: pre-wrap; }
+.esp.portal { background: #fff; font-family: verdana, sans-serif; text-align: center; padding: 10px; color: #000; }
+.esp.portal h1, .esp.portal h3 { font-weight: normal; }
+.esp.portal input { display: block; width: 100%; padding: 6px; margin: 4px 0 8px; border: 1px solid #ccc; border-radius: 4px; }
+.esp.portal button.wm { background: #1fa3ec; color: #fff; border: 0; border-radius: 4px; width: 100%; padding: 9px; font-size: 15px; margin: 6px 0; cursor: pointer; }
+.esp.portal .net { display: block; text-align: left; color: #1fa3ec; padding: 4px 0; cursor: pointer; background: none; border: none; font-size: 15px; }
+.esp.dead { background: #f1f1f1; color: #555; font-family: var(--font-body); padding: 40px 18px; }
+.esp.dead h1 { font-size: 18px; }
+
+.dlg-back { position: absolute; inset: 0; background: rgba(0,0,0,.35); display: flex; align-items: flex-start; justify-content: center; padding-top: 70px; z-index: 5; }
+.dlg { background: #fff; border-radius: 12px; width: 86%; padding: 16px 16px 12px; box-shadow: 0 8px 24px rgba(0,0,0,.3); font-family: var(--font-body); font-size: 14px; text-align: left; color: #000; }
+.dlg .from { font-weight: 600; margin-bottom: 8px; font-size: 13px; }
+.dlg .act { text-align: right; margin-top: 12px; display: flex; justify-content: flex-end; gap: 6px; }
+.dlg .act button { background: var(--accent); color: #fff; border: 1px solid var(--accent); border-radius: 99px; padding: 5px 18px; cursor: pointer; }
+.dlg .act button.sec { background: #fff; color: var(--accent); }
+.dlg pre { max-height: 300px; overflow: auto; background: #f3f4f6; border-radius: 6px; padding: 8px; font-size: 11.5px; font-family: var(--font-mono); white-space: pre-wrap; }
+
+/* OSC */
+.tabs { display: flex; flex-wrap: wrap; gap: 2px; border-bottom: 1px solid var(--line); margin: -4px -14px 12px; padding: 0 10px; }
+.tabs button { background: none; border: none; border-bottom: 2px solid transparent; padding: 7px 10px; cursor: pointer; color: var(--muted); font-weight: 500; }
+.tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+.tabs .count { font-family: var(--font-mono); font-size: 11px; color: var(--muted); margin-left: 3px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 12.5px; margin-bottom: 8px; }
+.legend label { display: flex; align-items: center; gap: 5px; }
+.dot { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
+.log { height: 470px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; background: #fff; font-family: var(--font-mono); font-size: 12px; }
+.log table { border-collapse: collapse; width: 100%; }
+.log td { padding: 4px 8px; border-bottom: 1px solid #eef0f2; vertical-align: top; }
+.log td.t { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.log td.f { white-space: nowrap; }
+.log td.f span { display: inline-block; padding: 0 6px; border-radius: 4px; color: #fff; font-size: 11px; }
+.log td.d { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.log td.a { overflow-wrap: anywhere; }
+.log .args { color: var(--muted); }
+.log .args b { color: var(--ink); font-weight: 600; }
+.log .args i { font-style: normal; font-size: 10px; color: var(--f-groupe); margin-right: 1px; }
+.log .empty { padding: 30px; text-align: center; color: var(--muted); font-family: var(--font-body); }
+.log tr.lost td { color: var(--err); }
+.serial { height: 470px; overflow: auto; border-radius: 8px; background: #101418; color: #cfe3cf; font-family: var(--font-mono); font-size: 12px; padding: 8px 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.sendbox { display: flex; gap: 8px; }
+.sendbox input { flex: 1; min-width: 0; font-family: var(--font-mono); font-size: 13px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+.sendbox select { font-family: var(--font-mono); font-size: 12px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.chips button { font-family: var(--font-mono); font-size: 11.5px; background: #fff; border: 1px solid var(--line); border-radius: 99px; padding: 3px 9px; cursor: pointer; }
+.chips button:hover { border-color: var(--accent); color: var(--accent); }
+.from-line { font-size: 12.5px; color: var(--muted); margin: 0 0 8px; }
+.files { width: 100%; border-collapse: collapse; font-size: 13px; }
+.files th { text-align: left; font-weight: 500; color: var(--muted); border-bottom: 1px solid var(--line); padding: 4px 6px; font-size: 12px; }
+.files td { padding: 5px 6px; border-bottom: 1px solid #e3e6e9; font-family: var(--font-mono); font-size: 12.5px; overflow-wrap: anywhere; }
+.files td.n { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+.files button { font-size: 12px; background: none; border: 1px solid var(--line); border-radius: 5px; padding: 1px 7px; cursor: pointer; }
+.fileview { margin-top: 10px; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-family: var(--font-mono); font-size: 12px; white-space: pre; overflow: auto; max-height: 300px; }
+.fileview ol { margin: 0; padding-left: 38px; } .fileview li::marker { color: var(--muted); }
+.fileview .why { color: var(--muted); font-family: var(--font-body); white-space: normal; margin-bottom: 4px; }
+.fileview .role { color: var(--muted); }
+.peer { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: #fff; display: grid; gap: 4px; font-size: 13px; }
+.peer + .peer { margin-top: 8px; }
+.peer .nm { font-family: var(--font-mono); font-size: 12.5px; overflow-wrap: anywhere; }
+.mini { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.mini th, .mini td { text-align: left; padding: 4px 6px; border-bottom: 1px solid #e3e6e9; vertical-align: top; }
+.mini th { color: var(--muted); font-weight: 500; font-size: 12px; }
+.mini td { font-family: var(--font-mono); overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+.card .toggle { border-color: var(--line); }
+.card .toggle button { background: #fff; color: var(--ink); }
+.card .toggle button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+#modalHost { position: absolute; inset: 0; z-index: 4; }
+#modalHost[hidden] { display: none; }
+
+.strip { background: #121518; border-radius: 10px; padding: 8px; }
+.strip canvas { display: block; width: 100%; image-rendering: pixelated; }
+.pxbtns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; align-items: center; justify-items: center; }
+.sw2 { width: 54px; height: 30px; border-radius: 99px; background: #444b52; border: 1px solid #586068; position: relative; cursor: pointer; }
+.sw2::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #c9d0d6; transition: left .12s; }
+.sw2[aria-pressed="true"] { background: #2e7d4f; } .sw2[aria-pressed="true"]::after { left: 27px; background: #fff; }
+.bled { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #59626a; vertical-align: middle; margin-right: 4px; }
+.bled.on { background: #4aa3ff; box-shadow: 0 0 6px #4aa3ff; }
+/* Pages du firmware : style d'origine (HTML_HeadAndStyle, fond #00fff8) */
+.esp.px { font-family: Arial, sans-serif; text-align: center; background-color: #00fff8; font-size: 15px; padding: 1px 8px 12px; color: #000; line-height: 1.25; }
+.esp.px h1 { font-size: 24px; margin: 14px 0; } .esp.px h2 { font-size: 19px; }
+.esp.px .menu { margin-top: 12px; }
+.esp.px .menu button { padding: 11px 20px; margin: 6px 6px 10px; font-size: 15px; }
+.esp.px .butonFonction button { padding: 11px 16px; margin: 6px 6px 12px; font-size: 15px; }
+.esp.px button { background: #efefef; border: 1px solid #767676; border-radius: 3px; cursor: pointer; color: #000; }
+.esp.px form { margin: 12px auto; padding: 14px; max-width: 800px; width: 100%; background: #efefef; border-radius: 24px; box-shadow: 0 4px 6px rgba(0,0,0,.1); }
+.esp.px select, .esp.px input { display: block; margin: 6px 0; font-size: 15px; background: #f8ffee; padding: 7px; width: 100%; border: 1px solid #ccc; border-radius: 5px; color: #000; }
+.esp.px input[type=color] { height: 38px; padding: 2px; }
+.esp.px label { display: block; margin: 6px 0; font-size: 14px; }
+.esp.px hr { border: none; border-top: 1px solid #999; margin: 8px 0; }
+.esp.px .flex { display: flex; gap: 10px; } .esp.px .flex > div { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.esp.px p { font-size: 13px; text-align: left; }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Simulateur PIXLED</h1>
+  <span class="sub">Firmware PixLed 0b20 (PIXLED et PIXLED_AP) reproduit dans le navigateur : bande WS2812B, programmes, fondus, entrée OSC blob, mémoires.</span>
+</header>
+<div class="hints"><span>Bouton 1 : <kbd>B</kbd> ou clic (clic = programme suivant, double clic = arrêt, appui 1 s = programme 1)</span>
+<span>Bouton 2 / interrupteur : <kbd>N</kbd> (fermé = QLmemory_2, ouvert = QLmemory_1)</span></div>
+
+<main class="bench">
+  <section class="col" aria-label="Appareil">
+    <div class="housing" id="housing">
+      <div class="brand">PIXLED · WS2812B</div>
+      <div class="strip live"><canvas id="stripCv" width="512" height="64" aria-label="Bande de LED"></canvas></div>
+      <div class="pxbtns live">
+        <div style="display:flex;flex-direction:column;align-items:center;gap:6px"><button class="hbtn" id="btn1" aria-label="Bouton 1"></button><div class="lbl">bouton 1 · D1/D2</div></div>
+        <div style="display:flex;flex-direction:column;align-items:center;gap:6px"><button class="sw2" id="btn2" aria-pressed="false" aria-label="Bouton 2 / interrupteur"></button><div class="lbl">bouton 2 · D6/D7</div></div>
+      </div>
+      <div class="state-line" id="stateLine"></div>
+    </div>
+    <div class="card">
+      <h2>Firmware flashé <small>lu au démarrage</small></h2>
+      <div class="toggle" role="group" aria-label="Firmware" style="border-color:var(--line)"><button type="button" id="fwSTA" aria-pressed="true">PIXLED (STA)</button><button type="button" id="fwAP" aria-pressed="false">PIXLED_AP</button></div>
+      <p class="note">PIXLED rejoint le réseau de la régie (WiFiManager). PIXLED_AP crée son propre point d'accès « &lt;hostname&gt;-AP ». Redémarrer pour changer.</p>
+    </div>
+    <div class="card">
+      <h2>Alimentation <small>vue schématique</small></h2>
+      <dl class="kv" id="devInfo"></dl>
+      <div class="row" style="margin-top:12px">
+        <button class="btn" id="reboot">Redémarrer</button>
+        <button class="btn ghost" id="powerOff">Éteindre</button>
+      </div>
+      
+    </div>
+    <div class="card">
+      <h2>Univers DMX de test <small>OSC blob, comme dmx2osc</small></h2>
+      <p class="note" style="margin:0 0 8px">Envoie un univers (512 octets) depuis l'ordinateur, sur l'adresse OSC réglée dans Tools &gt; OSC Blob. R, G, B par pixel à partir de l'adresse DMX.</p>
+      <div class="row"><button class="btn small" data-uni="rainbow">Arc-en-ciel</button><button class="btn small" data-uni="red">Rouge</button><button class="btn small" data-uni="white">Blanc 50 %</button><button class="btn small ghost" data-uni="black">Noir</button><button class="btn small ghost" id="uniStream" aria-pressed="false">Flux 25 im/s</button></div>
+    </div>
+    <div class="card">
+      <h2>État en mémoire vive</h2>
+      <dl class="kv" id="ramInfo"></dl>
+    </div>
+  </section>
+
+  <section class="col" aria-label="Interface web de l'appareil">
+    <div class="phone">
+      <div class="addr"><button id="navBack" aria-label="Page précédente">‹</button><span class="url" id="url"></span><button id="navReload" aria-label="Recharger la page">↻</button></div>
+      <div class="screen"><div class="scroll" id="espScroll"><div id="espView"></div></div><div id="dlgHost"></div></div>
+      <div class="phone-caption" id="phoneCaption"></div>
+    </div>
+  </section>
+
+  <section class="col col-osc" aria-label="Réseau OSC">
+    <div class="card">
+      <h2>Envoyer de l'OSC à l'appareil <small>UDP 8888</small></h2>
+      <p class="from-line" id="fromLine"></p>
+      
+      <form class="sendbox" id="sendForm">
+        
+        <input id="oscInput" autocomplete="off" spellcheck="false" aria-label="Message OSC à envoyer" placeholder="/ALUM 0 7 1000 255 0 0">
+        <button class="btn" type="submit">Envoyer</button>
+      </form>
+      <div class="chips" id="chips"></div>
+      
+    </div>
+    <div class="card">
+      <div class="tabs" role="tablist">
+        <button role="tab" aria-selected="true" data-tab="mon">Moniteur OSC<span class="count" id="cntMon"></span></button>
+        
+        <button role="tab" aria-selected="false" data-tab="ser">Moniteur série</button>
+        <button role="tab" aria-selected="false" data-tab="fs">Mémoire flash<span class="count" id="cntFs"></span></button>
+      </div>
+      <div data-panel="mon">
+        <div class="legend" id="legend"></div>
+        <div class="log" id="log"></div>
+        <div class="row" style="margin-top:8px"><button class="btn ghost" id="clearLog">Vider le moniteur</button><span class="note" style="margin:0">Le plus récent en haut. Destinations et ports tels que le firmware les utilise.</span></div>
+      </div>
+      
+      <div data-panel="ser" hidden>
+        <div class="serial" id="serial"></div>
+        <div class="row" style="margin-top:8px"><button class="btn ghost" id="clearSerial">Vider</button><span class="note" style="margin:0">Ce que l'appareil écrit sur son port USB à 115 200 bauds.</span></div>
+      </div>
+      <div data-panel="fs" hidden>
+        <table class="files" id="files"></table>
+        <div id="fileView"></div>
+        <div class="row" style="margin-top:12px"><button class="btn danger" id="wipeFlash">Effacer toute la flash</button><span class="note" style="margin:0">Remet l'appareil à neuf (fichiers, hostname, identifiants Wi-Fi). Conservé dans ce navigateur.</span></div>
+      </div>
+    </div>
+  </section>
+</main>
+<script>
+"use strict";
+/* =====================================================================
+   Base commune des simulateurs hardwareOSC : flash, Wi-Fi, OSC, réseau
+   virtuel, téléphone (interface web), moniteurs. Chaque appareil fournit
+   l'objet DEVICE (voir les fichiers dev-*.js).
+   ===================================================================== */
+const DEVICE = {};
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const toInt = s => { const n = parseInt(String(s).trim(), 10); return isNaN(n) ? 0 : n; };
+function reader(content) { const lines = String(content).split("\n"); let i = 0; return { next() { return i < lines.length ? lines[i++] : ""; }, rest() { const r = lines.slice(i).join("\n"); i = lines.length; return r; }, eof() { return i >= lines.length; } }; }
+function A(t, v) { return { t, v }; }
+const iA = v => A("i", v | 0), sA = v => A("s", String(v)), fA = v => A("f", +v), bA = bytes => A("b", bytes);
+const isStr = (a, i) => !!a[i] && a[i].t === "s";
+const isNum = (a, i) => !!a[i] && (a[i].t === "i" || a[i].t === "f");
+const argInt = (a, i) => !a[i] ? 0 : a[i].t === "f" ? Math.trunc(a[i].v) : a[i].t === "i" ? a[i].v : 0;
+const getStr = (a, i) => isStr(a, i) ? a[i].v : null;
+const filterSpecialCharacters = s => String(s).replace(/[^A-Za-z0-9_-]/g, "");
+const isInteger = s => /^[+-]?\d+$/.test(s);
+const validIP = s => /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.test(String(s)) && String(s).split(".").every(x => +x <= 255);
+function isValidHostname(hn) { return hn.length >= 1 && hn.length <= 32 && hn[0] !== "-" && hn[hn.length - 1] !== "-" && /^[A-Za-z0-9-]+$/.test(hn); }
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const rnd = n => Math.floor(Math.random() * Math.max(0, n));   // random(n) Arduino : 0..n-1
+
+const SIM = {
+  STA_IP: "192.168.1.42", AP_IP: "192.168.4.1", PC_IP: "192.168.1.10",
+  flash: new Map(), wifiCreds: { ssid: "Régie" }, extra: {},
+  power: false, mode: "OFF", ready: true,  // STA | AP | PORTAL | OFF ; ready = serveurs démarrés
+  rows: [], serialLines: [], peers: [], timers: [],
+  ip() { return this.mode === "STA" ? this.STA_IP : this.AP_IP; },
+  pcIP() { return this.mode === "STA" ? this.PC_IP : "192.168.4.2"; },
+  bcast() { return this.mode === "STA" ? "255.255.255.255" : "192.168.4.255"; },
+  online() { return this.power && this.ready && (this.mode === "STA" || this.mode === "AP"); },
+
+  /* ----- stockage ----- */
+  load() {
+    try {
+      const raw = localStorage.getItem(DEVICE.storeKey);
+      if (raw) { const o = JSON.parse(raw); this.flash = new Map(o.flash || []); this.wifiCreds = o.wifiCreds === undefined ? { ssid: "Régie" } : o.wifiCreds; this.extra = o.extra || {}; }
+    } catch (e) {}
+  },
+  save() {
+    try { localStorage.setItem(DEVICE.storeKey, JSON.stringify({ flash: [...this.flash], wifiCreds: this.wifiCreds, extra: this.extra })); } catch (e) {}
+    renderFiles();
+  },
+  fs: {
+    read(p) { return SIM.flash.get(p); },
+    exists(p) { return SIM.flash.has(p); },
+    write(p, c) { SIM.flash.delete(p); SIM.flash.set(p, String(c)); SIM.save(); },
+    remove(p) { const had = SIM.flash.delete(p); SIM.save(); return had; },
+    list(prefix) { return [...SIM.flash.keys()].filter(p => p.startsWith(prefix || "/")); },
+    used() { let n = 0; for (const v of SIM.flash.values()) n += v.length; return n; }
+  },
+
+  /* ----- temporisations (annulées à chaque redémarrage) ----- */
+  later(fn, ms) { const id = setTimeout(() => { SIM.timers = SIM.timers.filter(x => x !== id); fn(); }, ms); this.timers.push(id); return id; },
+  every(fn, ms) { const id = setInterval(fn, ms); this.timers.push(id); return id; },
+  clearTimers() { this.timers.forEach(id => { clearTimeout(id); clearInterval(id); }); this.timers = []; },
+
+  /* ----- journaux ----- */
+  serial(s) { this.serialLines.push(String(s)); if (this.serialLines.length > 800) this.serialLines.splice(0, this.serialLines.length - 800); renderSerialSoon(); },
+  logOut(flux, ip, port, addr, args, note) {
+    this.rows.unshift({ t: now(), flux, dest: ip + ":" + port, addr, args, note });
+    if (this.rows.length > 500) this.rows.length = 500;
+    renderLogSoon();
+  },
+  logIn(addr, args, from, port, lost, note) {
+    this.rows.unshift({ t: now(), flux: "in", dest: from + " → :" + port, addr, args, lost, note });
+    if (this.rows.length > 500) this.rows.length = 500;
+    renderLogSoon();
+  },
+
+  /* ----- envoi OSC : journal + remise aux appareils virtuels du réseau ----- */
+  send(flux, ip, port, addr, args, note) {
+    if (!this.online()) return;
+    this.logOut(flux, ip, port, addr, args, note);
+        const bc = ip.endsWith(".255");
+    this.peers.forEach(p => { if (p.online && p.listen && (bc || p.ip === ip) && p.listen.includes(port)) setTimeout(() => p.recv(addr, args, SIM.ip(), port), 3); });
+  },
+  /* ----- réception OSC (depuis l'ordinateur ou un appareil virtuel) ----- */
+  receive(addr, args, fromIp, port, toIp) {
+    if (!this.online() || (toIp && !toIp.endsWith(".255") && toIp !== this.ip())) {
+      if (fromIp === SIM.pcIP()) this.logIn(addr, args, fromIp, port, true);
+      return;
+    }
+    if (DEVICE.ports && !DEVICE.ports.includes(port)) return;
+    this.logIn(addr, args, fromIp, port, false);
+    DEVICE.onOSC(addr, args, fromIp, port);
+    renderAllSoon();
+  },
+
+  /* ----- démarrage ----- */
+  boot() {
+    this.clearTimers(); web.dlg = []; web.closeModal();
+    this.power = true; this.ready = true; this.serialLines.length = 0;
+    DEVICE.boot();
+    web.history = [];
+    web.go(this.mode === "PORTAL" ? "/portal" : "/", true);
+    renderAll();
+  },
+  reboot(ms) { this.power = false; this.mode = "OFF"; this.clearTimers(); if (DEVICE.onPowerOff) DEVICE.onPowerOff(); web.render(); renderAll(); setTimeout(() => this.boot(), ms || 900); },
+  powerOff() { this.power = false; this.mode = "OFF"; this.clearTimers(); web.dlg = []; if (DEVICE.onPowerOff) DEVICE.onPowerOff(); web.render(); renderAll(); },
+  wifiManagerReset() { this.wifiCreds = null; this.save(); this.serial("WiFiManager : identifiants effacés, redémarrage…"); this.reboot(700); },
+  // WiFiManager.autoConnect : réseau enregistré → STA, sinon portail
+  autoConnect(portalName) {
+    if (this.wifiCreds) { this.mode = "STA"; this.serial("*wm:AutoConnect"); this.serial("*wm:Connecting to SAVED AP: " + this.wifiCreds.ssid); this.serial("*wm:STA IP Address: " + this.STA_IP); return true; }
+    this.mode = "PORTAL"; this.portalName = portalName;
+    this.serial("*wm:AutoConnect"); this.serial("*wm:No wifi saved, skipping"); this.serial("*wm:StartAP with SSID: " + portalName); this.serial("*wm:AP IP address: " + this.AP_IP);
+    return false;
+  }
+};
+function now() { const d = new Date(); return d.toLocaleTimeString("fr-FR", { hour12: false }) + "." + String(d.getMilliseconds()).padStart(3, "0"); }
+
+/* ----- analyse d'une ligne OSC tapée : /adresse arg1 "texte avec espaces" 0.5 ----- */
+function parseOSC(text) {
+  const toks = []; const re = /"([^"]*)"|'([^']*)'|(\S+)/g; let m;
+  while ((m = re.exec(text))) toks.push(m[1] !== undefined ? { q: m[1] } : m[2] !== undefined ? { q: m[2] } : { r: m[3] });
+  if (!toks.length || toks[0].q !== undefined || !toks[0].r.startsWith("/")) return null;
+  const args = toks.slice(1).map(t => {
+    if (t.q !== undefined) return sA(t.q);
+    if (/^[+-]?\d+$/.test(t.r)) return iA(parseInt(t.r, 10));
+    if (/^[+-]?(\d+\.\d*|\.\d+)(e[+-]?\d+)?$/i.test(t.r)) return fA(parseFloat(t.r));
+    const b = /^blob:\[([\d,\s]*)\]$/.exec(t.r);
+    if (b) return bA(b[1].split(",").filter(x => x.trim() !== "").map(x => clamp(+x, 0, 255)));
+    return sA(t.r);
+  });
+  return { address: toks[0].r, args };
+}
+
+/* =====================================================================
+   Téléphone : navigateur simulé
+   ===================================================================== */
+const web = {
+  path: "/", history: [], dlg: [], textPage: "", urlOverride: null,
+  host() { return SIM.mode === "STA" ? SIM.STA_IP : SIM.AP_IP; },
+  go(path, replace) { if (!replace && this.path) this.history.push(this.path); this.path = path; this.urlOverride = null; this.closeModal(); this.render(); $("espScroll").scrollTop = 0; },
+  back() { if (this.history.length) { this.path = this.history.pop(); this.urlOverride = null; this.render(); } },
+  text(msg, url) { this.textPage = msg; this.go("/text"); if (url) { this.urlOverride = url; $("url").textContent = "http://" + this.host() + url; } },
+  alert(text, pre) { this.dlg.push({ kind: "alert", text, pre }); this.renderDlg(); },
+  confirm(text, ok, cancel) { this.dlg.push({ kind: "confirm", text, ok, cancel }); this.renderDlg(); },
+  prompt(text, def, done) { this.dlg.push({ kind: "prompt", text, def, done }); this.renderDlg(); },
+  modal(html) { $("modalHost").innerHTML = html; $("modalHost").hidden = false; },
+  closeModal() { const m = $("modalHost"); if (m) { m.innerHTML = ""; m.hidden = true; } },
+  render() {
+    const v = $("espView");
+    $("url").textContent = SIM.power ? "http://" + this.host() + (this.urlOverride || (this.path.startsWith("/portal") ? "/" : this.path)) : "—";
+    $("phoneCaption").textContent = !SIM.power ? "Appareil éteint ou en cours de démarrage."
+      : SIM.mode === "STA" ? "Téléphone connecté au réseau « " + SIM.wifiCreds.ssid + " », comme l'appareil."
+      : SIM.mode === "AP" ? "Téléphone connecté au point d'accès « " + DEVICE.apSSID() + " » (mot de passe : " + (DEVICE.apPass || "password") + ")."
+      : "Téléphone connecté au portail « " + SIM.portalName + " » (mot de passe : " + (DEVICE.portalPass || "password") + ").";
+    if (!SIM.power || !SIM.ready) { v.innerHTML = '<div class="esp dead"><h1>Ce site est inaccessible</h1><p>' + esc(this.host()) + " n'a pas répondu.</p></div>"; this.renderDlg(); return; }
+    const p = this.path.split("?")[0];
+    let html;
+    if (p === "/text") html = '<div class="esp plain">' + esc(this.textPage) + "</div>";
+    else if (p === "/portal") html = portalPage();
+    else if (p === "/portal/wifi") html = portalWifiPage();
+    else if (DEVICE.pages[p]) html = DEVICE.pages[p](this.path);
+    else html = '<div class="esp plain">404: Page Not Found</div>';
+    v.innerHTML = html;
+    if (DEVICE.afterRender) DEVICE.afterRender(p);
+    this.renderDlg();
+  },
+  renderDlg() {
+    const host = $("dlgHost");
+    if (!this.dlg.length) { host.innerHTML = ""; return; }
+    const d = this.dlg[0];
+    let body = "<div>" + esc(d.text) + "</div>" + (d.pre !== undefined ? "<pre>" + esc(d.pre) + "</pre>" : "");
+    if (d.kind === "prompt") body += '<input id="dlgInput" style="width:100%;margin-top:8px;padding:6px;font:inherit" value="' + esc(d.def == null ? "" : d.def) + '">';
+    let act = d.kind === "confirm" || d.kind === "prompt" ? '<button type="button" class="sec" data-dlg="cancel">Annuler</button><button type="button" data-dlg="ok">OK</button>'
+      : (d.pre !== undefined ? '<button type="button" class="sec" data-dlg="copy">Copier</button>' : "") + '<button type="button" data-dlg="ok">OK</button>';
+    host.innerHTML = '<div class="dlg-back"><div class="dlg" role="dialog" aria-modal="true"><div class="from">' + esc(this.host()) + " indique</div>" + body + '<div class="act">' + act + "</div></div></div>";
+    host.querySelector("[data-dlg=ok]").focus();
+  }
+};
+function portalPage() {
+  return '<div class="esp portal"><h1>' + esc(SIM.portalName) + '</h1><h3>WiFiManager</h3><div style="max-width:260px;margin:0 auto">'
+    + '<button type="button" class="wm" data-go="/portal/wifi">Configure WiFi</button><button type="button" class="wm" data-sys="portalExit">Exit</button></div>'
+    + '<p style="font-size:12px;color:#666;margin-top:20px">Portail ouvert parce qu\'aucun réseau n\'est enregistré (premier démarrage, ou après « restart Access Point » / /restartAP).</p></div>';
+}
+function portalWifiPage() {
+  return '<div class="esp portal"><h3>Réseaux disponibles</h3><div style="max-width:260px;margin:0 auto;text-align:left">'
+    + ["Régie", "Plateau-5G", "Theatre-Public"].map(n => '<button type="button" class="net" data-ssid="' + n + '">' + n + "</button>").join("")
+    + '<label for="wmS">SSID</label><input id="wmS" value="Régie"><label for="wmP">Mot de passe</label><input id="wmP" type="password" value="regie2026">'
+    + '<button type="button" class="wm" data-sys="portalSave">Save</button></div></div>';
+}
+
+/* =====================================================================
+   Rendu des panneaux communs
+   ===================================================================== */
+let _rl = 0, _rs = 0, _ra = 0;
+function renderLogSoon() { if (!_rl) _rl = requestAnimationFrame(() => { _rl = 0; renderLog(); }); }
+function renderSerialSoon() { if (!_rs) _rs = requestAnimationFrame(() => { _rs = 0; renderSerial(); }); }
+function renderAllSoon() { if (!_ra) _ra = requestAnimationFrame(() => { _ra = 0; renderAll(); }); }
+function fmtArg(a) {
+  if (a.t === "b") return "<i>b</i><b>[" + a.v.length + " octets" + (a.v.length ? " : " + esc(a.v.slice(0, 12).join(",")) + (a.v.length > 12 ? ",…" : "") : "") + "]</b>";
+  return "<i>" + a.t + "</i><b>" + esc(a.t === "s" ? '"' + a.v + '"' : a.t === "f" ? (Math.round(a.v * 1e4) / 1e4) : a.v) + "</b>";
+}
+function renderLog() {
+  const rows = SIM.rows.filter(r => DEVICE.flux[r.flux] && DEVICE.flux[r.flux].on);
+  $("cntMon").textContent = SIM.rows.length ? " " + SIM.rows.length : "";
+  if (!rows.length) { $("log").innerHTML = '<div class="empty">' + esc(DEVICE.emptyLog || "Aucun message pour l'instant.") + "</div>"; return; }
+  $("log").innerHTML = "<table>" + rows.slice(0, 200).map(r => {
+    const f = DEVICE.flux[r.flux];
+    return '<tr class="' + (r.lost ? "lost" : "") + '"><td class="t">' + r.t + '</td><td class="f"><span style="background:' + f.color + '">' + (r.flux === "in" ? "↓ " : "↑ ") + f.label + '</span></td><td class="d">' + esc(r.dest) + '</td><td class="a">' + esc(r.addr) + ' <span class="args">' + r.args.map(fmtArg).join(" ") + "</span>"
+      + (r.lost ? " — non reçu : l'appareil n'est pas joignable" : "") + (r.note ? ' <span class="args">— ' + esc(r.note) + "</span>" : "") + "</td></tr>";
+  }).join("") + "</table>";
+}
+function renderLegend() {
+  $("legend").innerHTML = Object.entries(DEVICE.flux).map(([k, f]) => '<label><input type="checkbox" data-flux="' + k + '"' + (f.on ? " checked" : "") + '><span class="dot" style="background:' + f.color + '"></span>' + f.label + "</label>").join("");
+}
+function renderSerial() { const el = $("serial"); el.textContent = SIM.serialLines.join("\n"); el.scrollTop = el.scrollHeight; }
+let viewing = null;
+function renderFiles() {
+  const paths = [...SIM.flash.keys()];
+  $("cntFs").textContent = paths.length ? " " + paths.length : "";
+  if (!paths.length) { $("files").innerHTML = '<tr><td style="font-family:var(--font-body);color:var(--muted)">La flash est vide : réglages d\'usine.</td></tr>'; $("fileView").innerHTML = ""; return; }
+  $("files").innerHTML = '<tr><th>Fichier</th><th style="text-align:right">Octets</th><th></th></tr>' + paths.map(p => "<tr><td>" + esc(p) + '</td><td class="n">' + (DEVICE.fileSize ? DEVICE.fileSize(p) : new Blob([SIM.flash.get(p)]).size) + '</td><td style="text-align:right"><button type="button" data-view="' + esc(p) + '">Voir</button></td></tr>').join("");
+  if (viewing && SIM.flash.has(viewing)) renderFileView(viewing); else $("fileView").innerHTML = "";
+}
+function renderFileView(p) {
+  viewing = p;
+  if (DEVICE.fileView) { const h = DEVICE.fileView(p); if (h) { $("fileView").innerHTML = '<div class="fileview" style="white-space:normal">' + h + "</div>"; return; } }
+  const c = SIM.flash.get(p);
+  const lines = c.replace(/\r?\n$/, "").split(/\r?\n/);
+  const roles = DEVICE.fileRoles ? DEVICE.fileRoles(p, lines) : [];
+  $("fileView").innerHTML = '<div class="fileview"><div class="why">' + esc(p) + (DEVICE.fileNote ? " — " + esc(DEVICE.fileNote(p)) : "") + "</div><ol>" + lines.map((l, i) => "<li>" + esc(l) + (roles[i] ? '  <span class="role">← ' + esc(roles[i]) + "</span>" : "") + "</li>").join("") + "</ol></div>";
+}
+function renderAll() {
+  if (DEVICE.render) DEVICE.render();
+  renderFiles();
+  $("fromLine").textContent = SIM.online() ? "Depuis l'ordinateur de régie " + SIM.pcIP() + " vers " + SIM.ip() + " (comme Protokol ou Pure Data)." : "L'appareil n'est pas joignable : les messages seront perdus.";
+  $("powerOff").textContent = SIM.power ? "Éteindre" : "Allumer";
+  $("housing").classList.toggle("off", !SIM.power);
+}
+
+/* =====================================================================
+   Événements communs
+   ===================================================================== */
+function sendFromComputer(text) {
+  const m = parseOSC(text.trim());
+  if (!m) { const el = $("oscInput"); el.style.borderColor = "var(--err)"; setTimeout(() => { el.style.borderColor = ""; }, 1200); return false; }
+  const port = $("oscPort") ? +$("oscPort").value : 8888;
+  SIM.receive(m.address, m.args, SIM.pcIP(), port, SIM.ip());
+  return true;
+}
+function initCommon() {
+  $("reboot").onclick = () => SIM.reboot(900);
+  $("powerOff").onclick = () => { if (SIM.power) SIM.powerOff(); else SIM.boot(); };
+  $("navBack").onclick = () => web.back();
+  $("navReload").onclick = () => web.render();
+  const screen = document.querySelector(".screen");
+  const mh = document.createElement("div"); mh.id = "modalHost"; mh.hidden = true; screen.appendChild(mh);
+  screen.addEventListener("click", e => {
+    const d = e.target.closest("[data-dlg]");
+    if (d) {
+      const cur = web.dlg[0];
+      if (d.dataset.dlg === "copy") { try { navigator.clipboard.writeText(cur.pre).catch(() => {}); } catch (x) {} return; }
+      const inp = $("dlgInput"); const pv = inp ? inp.value : null;
+      web.dlg.shift(); web.renderDlg();
+      if (cur && cur.kind === "prompt" && cur.done) { cur.done(d.dataset.dlg === "ok" ? pv : null); return; }
+      if (cur && cur.kind === "confirm") { if (d.dataset.dlg === "ok") { if (cur.ok) cur.ok(); } else if (cur.cancel) cur.cancel(); }
+      return;
+    }
+    const t = e.target.closest("[data-go],[data-act],[data-sys],[data-ssid]");
+    if (!t) return;
+    if (t.dataset.go) { e.preventDefault(); web.go(t.dataset.go); }
+    else if (t.dataset.sys === "portalSave") { const s = $("wmS").value.trim() || "Régie"; SIM.wifiCreds = { ssid: s }; SIM.save(); web.text("Credentials Saved. Trying to connect ESP to network. If it fails reconnect to AP to try again"); SIM.reboot(1500); }
+    else if (t.dataset.sys === "portalExit") web.text("Exiting");
+    else if (t.dataset.ssid) $("wmS").value = t.dataset.ssid;
+    else if (t.dataset.act && DEVICE.acts[t.dataset.act]) { DEVICE.acts[t.dataset.act](t, e); }
+  });
+  screen.addEventListener("change", e => { if (DEVICE.onChange) DEVICE.onChange(e); });
+  screen.addEventListener("input", e => { if (DEVICE.onInput) DEVICE.onInput(e); });
+  screen.addEventListener("submit", e => { e.preventDefault(); if (DEVICE.onSubmit) DEVICE.onSubmit(e); });
+  $("sendForm").addEventListener("submit", e => { e.preventDefault(); if (sendFromComputer($("oscInput").value)) $("oscInput").select(); });
+  $("chips").innerHTML = DEVICE.chips.map(c => '<button type="button" data-osc="' + esc(c) + '">' + esc(c) + "</button>").join("");
+  $("chips").addEventListener("click", e => { const b = e.target.closest("[data-osc]"); if (b) { $("oscInput").value = b.dataset.osc; sendFromComputer(b.dataset.osc); } });
+  $("legend").addEventListener("change", e => { const k = e.target.dataset.flux; if (k) { DEVICE.flux[k].on = e.target.checked; renderLog(); } });
+  $("clearLog").onclick = () => { SIM.rows.length = 0; renderLog(); };
+  $("clearSerial").onclick = () => { SIM.serialLines.length = 0; renderSerial(); };
+  $("files").addEventListener("click", e => { const b = e.target.closest("[data-view]"); if (b) renderFileView(b.dataset.view); });
+  $("wipeFlash").onclick = () => { SIM.flash = new Map(); SIM.wifiCreds = DEVICE.noWifiManager ? null : { ssid: "Régie" }; SIM.extra = {}; viewing = null; SIM.save(); if (DEVICE.onWipe) DEVICE.onWipe(); SIM.reboot(600); };
+  document.querySelectorAll(".tabs [data-tab]").forEach(b => b.addEventListener("click", () => {
+    document.querySelectorAll(".tabs [data-tab]").forEach(x => x.setAttribute("aria-selected", x === b ? "true" : "false"));
+    document.querySelectorAll("[data-panel]").forEach(p => { p.hidden = p.dataset.panel !== b.dataset.tab; });
+    if (b.dataset.tab === "ser") renderSerial();
+  }));
+  SIM.load();
+  renderLegend();
+  if (DEVICE.init) DEVICE.init();
+  SIM.boot();
+}
+
+/* =====================================================================
+   PIXLED / PIXLED_AP (PIXLED, version 0b20)
+   ===================================================================== */
+const NUMPIXELSTAB = 512, BLOB_MAX = 512, BLOB_MAX_DMX = 510;
+const colorOrderNames = ["RGB", "BRG", "RBG"];
+const SYS_FILES = ["numPixelFile", "hostname", "colorOrder", "network-setup", "blob-setup"];
+let P = null;
+function freshPix() {
+  const prog = {
+    down: [[0,0,0],[255,0,0],[0,255,0],[0,0,255],[255,0,0],[0,255,0],[0,0,255],[255,0,0],[0,255,0],[0,0,255],[255,0,0],[0,0,10],[10,0,0],[0,10,0],[0,0,10],[10,0,0]],
+    up: [[0,0,0],[0,255,0],[0,0,255],[255,0,0],[0,255,0],[0,0,255],[255,0,0],[0,255,0],[0,0,255],[255,0,0],[0,255,0],[255,0,0],[100,255,0],[0,0,255],[255,0,0],[0,255,0]],
+    speed: [0,100,200,300,400,500,600,700,800,900,1000,200,200,200,1000,1000]
+  };
+  return {
+    variantAP: false, Hostname: "Pixled", deviceId: "", DEVICE_NAME: "",
+    IP_CIBLE: ["255.255.255.255", "255.255.255.255", "255.255.255.255", "255.255.255.255", "127.0.0.1"], OUT_PORT: [8889, 8889, 8889, 8889, 8888],
+    NUMPIXELS: 8, program: 0, sel: 0, timeCount: 0, prevMs: 0, programTIME_DELAY: 100, up_time: 1000, down_time: 1000, deltaSELECTEDPIX: 1,
+    color_program_down: prog.down, color_program_up: prog.up, speed_program: prog.speed,
+    Tstrob: false, strobDuration: 100, strobHold: 50, ratio: 50, strobPrev: 0,
+    dimmer: 230, colorOrder: 0, led: 0,
+    blobAddr: "/dmx/universe", blobDmx: 1,
+    cur: Array.from({ length: NUMPIXELSTAB }, () => [0, 0, 0]), from: Array.from({ length: NUMPIXELSTAB }, () => [0, 0, 0]), to: Array.from({ length: NUMPIXELSTAB }, () => [0, 0, 0]),
+    ftime: new Array(NUMPIXELSTAB).fill(0), fstart: new Array(NUMPIXELSTAB).fill(0), lastFrame: 0, dirty: true,
+    b1: { down: false, t0: 0, clicks: 0, lastUp: 0, long: false }, btn2: true
+  };
+}
+const ms = () => performance.now();
+function rebuildIdentity() { P.deviceId = "StuART_WS2812B/" + P.Hostname; P.DEVICE_NAME = "/CTRL/" + P.deviceId; }
+function ctrlSend(addr, args) { SIM.send("control", P.IP_CIBLE[0], P.OUT_PORT[0], addr, args); }
+
+/* ---------- pixels ---------- */
+function setPixelTarget(pix, t, r, g, b) {
+  if (pix < 0 || pix >= NUMPIXELSTAB) return;
+  const c = [clamp(r | 0, 0, 255), clamp(g | 0, 0, 255), clamp(b | 0, 0, 255)];
+  P.to[pix] = c.slice(); P.from[pix] = P.cur[pix].slice();
+  if (t <= 0) { P.cur[pix] = c; P.ftime[pix] = 0; } else { P.fstart[pix] = ms(); P.ftime[pix] = t; }
+  P.dirty = true;
+}
+function clampRange(a, b) { if (a > b) [a, b] = [b, a]; return [Math.max(0, a), Math.min(NUMPIXELSTAB - 1, b)]; }
+function setRange(a, b, t, r, g, bl) { [a, b] = clampRange(a, b); for (let i = a; i <= b; i++) setPixelTarget(i, t, r, g, bl); }
+function calcul_fade_value() {
+  const t = ms();
+  for (let i = 0; i < P.NUMPIXELS; i++) {
+    const d = P.ftime[i]; if (!d) continue;
+    const el = t - P.fstart[i];
+    if (el >= d) { P.cur[i] = P.to[i].slice(); P.ftime[i] = 0; }
+    else for (let j = 0; j < 3; j++) P.cur[i][j] = P.from[i][j] + Math.trunc((P.to[i][j] - P.from[i][j]) * el / d);
+    P.dirty = true;
+  }
+}
+function program_change(n) { P.program = n; for (let i = 0; i < P.NUMPIXELS; i++) setPixelTarget(i, 1000, 0, 0, 0); SIM.serial("Start program " + P.program); }
+function applyNumPixels(n) { n = clamp(n, 1, NUMPIXELSTAB); if (n === P.NUMPIXELS) return; P.NUMPIXELS = n; if (P.sel >= n) P.sel = 0; P.dirty = true; }
+function set_dimmer(d) { P.dimmer = clamp(d, 0, 255); P.dirty = true; }
+function send_program() {
+  const builtin = P.program >= 1 && P.program <= 15, cycle = builtin ? P.speed_program[P.program] : P.programTIME_DELAY;
+  const U = P.color_program_up, D = P.color_program_down;
+  if (P.timeCount > cycle) {
+    P.timeCount = 0;
+    if (P.program > 15) program_change(1);
+    else if (P.program === -1) { setPixelTarget(P.sel, P.down_time, ...D[0]); P.sel += P.deltaSELECTEDPIX; P.sel = ((P.sel % P.NUMPIXELS) + P.NUMPIXELS) % P.NUMPIXELS; setPixelTarget(P.sel, P.up_time, ...U[0]); }
+    else if (P.program === -2) { setPixelTarget(P.sel, P.down_time, ...D[0]); P.sel = rnd(P.NUMPIXELS); setPixelTarget(P.sel, P.up_time, ...U[0]); }
+    else if (P.program >= 1 && P.program <= 5) { const up = P.speed_program[P.program]; setPixelTarget(P.sel, up * 5, ...D[P.program]); P.sel += 1; if (P.sel >= P.NUMPIXELS) P.sel -= P.NUMPIXELS; setPixelTarget(P.sel, up, rnd(U[P.program][0]), rnd(U[P.program][1]), rnd(U[P.program][2])); }
+    else if (P.program >= 6 && P.program <= 15) { const up = P.speed_program[P.program]; setPixelTarget(P.sel, up * 4, ...D[P.program]); P.sel = rnd(P.NUMPIXELS); setPixelTarget(P.sel, up, rnd(U[P.program][0]), rnd(U[P.program][1]), rnd(U[P.program][2])); }
+  } else { const t = ms(); P.timeCount = P.timeCount - P.prevMs + t; P.prevMs = t; }
+}
+function strobFunction() {
+  const t = ms(), U = P.color_program_up[0];
+  if (t - P.strobPrev < P.strobHold) setRange(0, P.NUMPIXELS - 1, 0, ...U);
+  else if (t - P.strobPrev < P.strobDuration) setRange(0, P.NUMPIXELS - 1, 0, 0, 0, 0);
+  else P.strobPrev = t;
+}
+function loopTick() {
+  if (!SIM.power) return;
+  const t = ms();
+  if (t - P.lastFrame >= 20) { P.lastFrame = t; calcul_fade_value(); if (P.dirty) { P.dirty = false; drawStrip(); } }
+  buttonTick();
+  if (P.program !== 0) send_program();
+  if (P.Tstrob) strobFunction();
+}
+function drawStrip() {
+  const cv = $("stripCv"), ctx = cv.getContext("2d"), n = P ? P.NUMPIXELS : 8;
+  const perRow = n <= 32 ? n : n <= 128 ? 32 : 64, rows = Math.ceil(n / perRow);
+  const cell = Math.floor(Math.min(512 / perRow, 24)), w = perRow * cell, h = rows * cell;
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  ctx.fillStyle = "#121518"; ctx.fillRect(0, 0, w, h);
+  const scale = P && SIM.power ? (P.dimmer === 255 ? 1 : (P.dimmer + 1) / 256) : 0;
+  for (let i = 0; i < n; i++) {
+    let c = P ? P.cur[i] : [0, 0, 0];
+    const o = P ? P.colorOrder : 0;
+    let w3 = o === 1 ? [c[1], c[0], c[2]] : o === 2 ? [c[0], c[2], c[1]] : c;   // write_pixel selon l'ordre des couleurs
+    const r = Math.round(w3[0] * scale), g = Math.round(w3[1] * scale), b = Math.round(w3[2] * scale);
+    const x = (i % perRow) * cell, y = Math.floor(i / perRow) * cell;
+    ctx.fillStyle = "#2a2f34"; ctx.fillRect(x + 1, y + 1, cell - 2, cell - 2);
+    if (r + g + b > 0) { ctx.fillStyle = "rgb(" + r + "," + g + "," + b + ")"; ctx.fillRect(x + 2, y + 2, cell - 4, cell - 4); }
+  }
+}
+
+/* ---------- boutons (OneButton : clic 400 ms, appui long 1000 ms) ---------- */
+function b1(down) {
+  if (!SIM.power) return;
+  const B = P.b1, t = ms();
+  if (down && !B.down) { B.down = true; B.t0 = t; B.long = false; }
+  else if (!down && B.down) { B.down = false; if (B.long) { B.clicks = 0; return; } B.clicks++; B.lastUp = t; if (B.clicks === 2) { B.clicks = 0; P.program = 0; program_change(0); } }
+  renderAllSoon();
+}
+function buttonTick() {
+  const B = P.b1, t = ms();
+  if (B.down && !B.long && t - B.t0 >= 1000) { B.long = true; B.clicks = 0; P.program = 1; program_change(1); renderAllSoon(); }
+  if (!B.down && B.clicks === 1 && t - B.lastUp > 400) { B.clicks = 0; P.program += 1; if (P.program > 15 || P.program < 1) P.program = 1; program_change(P.program); renderAllSoon(); }
+}
+function b2(closed) { if (!SIM.power) return; const level = !closed; if (level === P.btn2) return; P.btn2 = level; read_memory_config(closed ? "QLmemory_2" : "QLmemory_1"); renderAllSoon(); }
+
+/* ---------- mémoires (memory.h) ---------- */
+const isSystemFile = n => { n = String(n); if (n.startsWith("/")) n = n.slice(1); return SYS_FILES.includes(n.trim()); };
+function write_memory_config(name) {
+  if (isSystemFile(name)) { SIM.serial("Nom réservé, mémoire non enregistrée : " + name); return; }
+  const D = P.color_program_down[0], U = P.color_program_up[0];
+  SIM.fs.write("/" + name, [P.program, P.up_time, P.down_time, D.join(","), U.join(","), P.deltaSELECTEDPIX, P.programTIME_DELAY, P.Tstrob ? 1 : 0, P.strobDuration, P.strobHold].join("\r\n") + "\r\n");
+  SIM.serial("Configuration enregistrée dans SPIFFS sous : " + name);
+}
+function rgbLine(l, dst) { const a = l.indexOf(","), b = l.indexOf(",", a + 1); if (a !== -1 && b !== -1) { dst[0] = toInt(l.slice(0, a)) & 255; dst[1] = toInt(l.slice(a + 1, b)) & 255; dst[2] = toInt(l.slice(b + 1)) & 255; } }
+function read_memory_config(name) {
+  if (name.startsWith("/")) name = name.slice(1);
+  const c = SIM.fs.read("/" + name);
+  if (c === undefined) { SIM.serial("Erreur lors de l'ouverture du fichier pour lecture : " + name); return; }
+  const f = reader(c), L = () => f.next().trim();
+  P.program = toInt(L()); P.up_time = toInt(L()); P.down_time = toInt(L());
+  rgbLine(L(), P.color_program_down[0]); rgbLine(L(), P.color_program_up[0]);
+  P.deltaSELECTEDPIX = toInt(L()); P.programTIME_DELAY = toInt(L()); P.Tstrob = toInt(L()) === 1; P.strobDuration = toInt(L()) >>> 0; P.strobHold = toInt(L()) >>> 0;
+  ctrlSend(P.DEVICE_NAME + "/read/memory", [sA(name)]);
+  if (P.program === 0) setRange(0, P.NUMPIXELS - 1, P.up_time, ...P.color_program_up[0]);
+  renderAllSoon();
+}
+function delete_file2(name) { const p = "/" + name; SIM.serial("Suppression du fichier :"); SIM.fs.remove(p); SIM.serial("Delete: " + p); ctrlSend(p, [sA(" Delete file in memory")]); }
+const memNames = () => SIM.fs.list("/").map(p => p.slice(1)).filter(n => !isSystemFile(n));
+function saveNumPixels() { SIM.fs.write("/numPixelFile", String(P.NUMPIXELS)); SIM.serial("NUMPIXELS enregistré dans le fichier : " + P.NUMPIXELS); }
+function saveColorOrder() { SIM.fs.write("/colorOrder", colorOrderNames[P.colorOrder] + "\r\n"); }
+function saveNetworkConfig() { SIM.fs.write("/network-setup", P.IP_CIBLE.slice(0, 3).join("\r\n") + "\r\n" + P.OUT_PORT.slice(0, 3).join("\r\n") + "\r\nenable\r\nenable\r\nenable\r\n"); }
+function saveBlobConfig() { SIM.fs.write("/blob-setup", P.blobAddr + "\r\n" + P.blobDmx + "\r\n"); }
+function colorOrderFromString(s) { const i = colorOrderNames.findIndex(n => n.toLowerCase() === String(s).toLowerCase()); if (i >= 0) return i; return /^[0-2]$/.test(s) ? +s : -1; }
+function setColorOrder(o) { if (o < 0 || o > 2) return false; P.colorOrder = o; saveColorOrder(); P.dirty = true; return true; }
+const isValidBlobAddress = a => a.length >= 2 && a.length <= 63 && a[0] === "/" && /^[A-Za-z0-9/_.-]+$/.test(a);
+const blobPixelCount = () => Math.min(P.NUMPIXELS, Math.floor((BLOB_MAX - (P.blobDmx - 1)) / 3));
+function sendDmxPatchDoneTo(ip, port, flux) { SIM.send(flux || "control", ip, port, P.DEVICE_NAME + "/dmx/patch/done", [iA(P.blobDmx), iA(blobPixelCount())]); }
+function sendDmxPatchDone() { if (validIP(P.IP_CIBLE[0])) sendDmxPatchDoneTo(P.IP_CIBLE[0], P.OUT_PORT[0]); }
+function applyBlob(data) {
+  P.program = 0; P.Tstrob = false;
+  const start = P.blobDmx - 1, count = blobPixelCount();
+  for (let i = 0; i < count; i++) { const k = start + i * 3; if (k + 2 >= data.length) break; setPixelTarget(i, 0, data[k], data[k + 1], data[k + 2]); }
+}
+
+/* ---------- OSC (dispatchOSC) ---------- */
+let helloAt = 0;
+function HelloWorld() { helloAt = 1; SIM.later(HelloWorldSend, 50 + rnd(4950)); }
+function HelloWorldSend() { SIM.send("broadcast", P.IP_CIBLE[3], P.OUT_PORT[3], P.DEVICE_NAME + "/helloworld", [sA(SIM.ip()), iA(8888)]); sendDmxPatchDone(); }
+const gi = (a, i) => argInt(a, i);
+DEVICE.onOSC = function (addr, a, fromIp) {
+  if (a.length > 0 && a[0].t === "b" && addr === P.blobAddr) applyBlob(a[0].v.slice(0, BLOB_MAX));
+  else if (addr === "/dmx/patch") {
+    if (a.length >= 1 && isNum(a, 0)) { const d = gi(a, 0); if (d >= 1 && d <= BLOB_MAX_DMX) { P.blobDmx = d; saveBlobConfig(); } }
+    sendDmxPatchDone();
+    if (!(validIP(P.IP_CIBLE[0]) && P.IP_CIBLE[0] === fromIp)) sendDmxPatchDoneTo(fromIp, 8889, "reply");
+  }
+  else if (addr === "/led") { P.led = gi(a, 0); SIM.serial("/led: " + P.led); }
+  else if (addr === "/IPCIBLE") P.IP_CIBLE[0] = [0, 1, 2, 3].map(i => clamp(gi(a, i), 0, 255)).join(".");
+  else if (addr === "/POOL_REQUEST") { SIM.serial("Pool_Request"); if (gi(a, 0) === 1) SIM.send("broadcast", P.IP_CIBLE[3], P.OUT_PORT[3], "/Pool_REPLY", [sA(P.DEVICE_NAME), sA("IN"), sA(SIM.ip()), iA(8888), sA("OUT"), sA(P.IP_CIBLE[0]), iA(P.OUT_PORT[3])]); }
+  else if (addr === "/helloworld") { HelloWorld(); SIM.serial("HelloWorld"); }
+  else if (addr === "/restartAP") { if (P.variantAP) SIM.serial("/restartAP : sans objet en version AP"); else SIM.wifiManagerReset(); }
+  else if (addr === "/autostart") { if (!isNum(a, 0)) return; if (gi(a, 0) !== 0) write_memory_config("autostart"); else { SIM.fs.remove("/autostart"); SIM.serial("autostart effacé"); } }
+  else if (addr === "/DIMMER") set_dimmer(gi(a, 0));
+  else if (addr === "/brightness") set_dimmer(P.dimmer + gi(a, 0));
+  else if (addr === "/ALUM") { if (a.length < 6) return; setRange(gi(a, 0), gi(a, 1), gi(a, 2), gi(a, 3), gi(a, 4), gi(a, 5)); }
+  else if (addr === "/FADE_SERIE") { const n = gi(a, 0); if (n < 0 || n > a.length - 5) return; const t = gi(a, n + 1), r = gi(a, n + 2), g = gi(a, n + 3), b = gi(a, n + 4); for (let i = 0; i < n; i++) setPixelTarget(gi(a, i + 1), t, r, g, b); }
+  else if (addr === "/PROGRAM") {
+    if (isNum(a, 0)) program_change(gi(a, 0));
+    else if (isStr(a, 0)) { const s = a[0].v.slice(0, 1); if (s === "+") { P.program += 1; program_change(P.program > 15 ? 1 : P.program); } else if (s === "-") { P.program -= 1; program_change(P.program < 1 ? 15 : P.program); } }
+  }
+  else if (addr === "/PIX") { let n = gi(a, 0); const t = gi(a, 1); n = Math.min(n, Math.floor((a.length - 2) / 4)); for (let i = 0; i < n; i++) { const o = i * 4; setPixelTarget(gi(a, 2 + o), t, gi(a, 3 + o), gi(a, 4 + o), gi(a, 5 + o)); } }
+  else if (addr === "/NUMPIXEL") { if (isNum(a, 0)) { applyNumPixels(gi(a, 0)); saveNumPixels(); } }
+  else if (addr === "/COLORORDER") { if (isStr(a, 0)) setColorOrder(colorOrderFromString(a[0].v.slice(0, 7))); else if (isNum(a, 0)) setColorOrder(gi(a, 0)); }
+  else if (addr === "/SETPROGRAM/color") { for (let i = 0; i < 3; i++) { if (isNum(a, i)) P.color_program_up[0][i] = clamp(gi(a, i), 0, 255); P.color_program_down[0][i] = isNum(a, i + 3) ? clamp(gi(a, i + 3), 0, 255) : 0; } }
+  else if (addr === "/SETPROGRAM/speed") { if (isNum(a, 0)) P.up_time = gi(a, 0); if (isNum(a, 1)) P.down_time = gi(a, 1); if (isNum(a, 2)) P.programTIME_DELAY = gi(a, 2); if (isNum(a, 3)) { P.deltaSELECTEDPIX = gi(a, 3) || 1; } }
+  else if (addr.startsWith("/memory/")) memoryOSC(addr.slice(7), a);
+  else if (addr.startsWith("/network/")) networkOSC(addr.slice(8), a);
+  else SIM.serial("oscreceiver : adresse non reconnue.");
+};
+function memoryOSC(s, a) {
+  let sel = 0, path = null;
+  const pre = (k) => s.startsWith(k) && (s.length === k.length || s[k.length] === "/");
+  if (pre("/record")) { sel = 1; if (s[7] === "/") path = s.slice(8); }
+  else if (pre("/recall")) { sel = 2; if (s[7] === "/") path = s.slice(8); }
+  else if (s === "/deleteAll") sel = 100;
+  else if (pre("/delete")) { sel = 101; if (s[7] === "/") path = s.slice(8); }
+  else if (s === "/list") sel = 99;
+  else SIM.serial("Adresse OSC non reconnue après /memory");
+  let name = null;
+  if (path) name = path.slice(0, 63); else if (isStr(a, 0) && a[0].v.length) name = a[0].v.slice(0, 63);
+  if (sel === 1 && name) { const n = filterSpecialCharacters(name); if (n.length && !isSystemFile(n)) { write_memory_config(n); SIM.serial("Write Successfull " + n); } }
+  else if (sel === 2 && name) { read_memory_config(name); SIM.serial("Read Successfull " + name); }
+  else if (sel === 99) memNames().forEach(n => ctrlSend(P.DEVICE_NAME + "/" + n, [sA("file in memory")]));
+  else if (sel === 100) { memNames().filter(n => n !== "autostart").forEach(delete_file2); SIM.serial("deleteAll memories Successfull"); }
+  else if (sel === 101 && name && !isSystemFile(name)) delete_file2(name);
+}
+function networkOSC(s, a) {
+  const txt = isStr(a, 0) && a[0].v.length ? a[0].v.slice(0, 31) : null, num = isNum(a, 0) ? gi(a, 0) : 0, okp = isNum(a, 0) && num > 0 && num < 65536;
+  let ch = false; const setIP = (i, ip) => { if (!validIP(ip)) return false; P.IP_CIBLE[i] = ip; return true; };
+  if (s === "/ip" && txt) { for (let i = 0; i < 3; i++) ch = setIP(i, txt) || ch; }
+  else if (s === "/port" && okp) { P.OUT_PORT[0] = P.OUT_PORT[1] = P.OUT_PORT[2] = num; ch = true; }
+  else if (s === "/control/ip" && txt) ch = setIP(0, txt);
+  else if (s === "/isole/ip" && txt) ch = setIP(1, txt);
+  else if (s === "/groupe/ip" && txt) ch = setIP(2, txt);
+  else if (s === "/control/port" && okp) { P.OUT_PORT[0] = num; ch = true; }
+  else if (s === "/isole/port" && okp) { P.OUT_PORT[1] = num; ch = true; }
+  else if (s === "/groupe/port" && okp) { P.OUT_PORT[2] = num; ch = true; }
+  else if (s === "/printState") ["control", "isole", "groupe", "broadcast", "MyIp"].forEach((c, i) => ctrlSend("/" + P.deviceId + "/network/" + c, [sA(P.IP_CIBLE[i]), iA(P.OUT_PORT[i]), sA("enable")]));
+  else SIM.serial("Adresse OSC non reconnue après /network");
+  if (ch) saveNetworkConfig();
+}
+
+/* ---------- démarrage (setup) ---------- */
+DEVICE.boot = function () {
+  P = freshPix();
+  P.variantAP = !!SIM.extra.variantAP;
+  SIM.serial("SPIFFS initialisé avec succès.");
+  const h = SIM.fs.read("/hostname");
+  if (h === undefined) SIM.serial("Pas de /hostname, hostname par defaut."); else { const hn = h.split("\n")[0].trim(); if (isValidHostname(hn)) { P.Hostname = hn; SIM.serial("Hostname charge: " + hn); } else SIM.serial("Hostname invalide dans /hostname, ignore."); }
+  rebuildIdentity();
+  const np = SIM.fs.read("/numPixelFile");
+  if (np === undefined) SIM.serial("Fichier numPixelFile inexistant, utilisation de la valeur par défaut.");
+  else { const v = toInt(np.split("\n")[0]); if (v > 0) { P.NUMPIXELS = clamp(v, 1, NUMPIXELSTAB); SIM.serial("NUMPIXELS chargé depuis le fichier : " + P.NUMPIXELS); } else SIM.serial("Valeur invalide dans le fichier, utilisation de la valeur par défaut."); }
+  const co = SIM.fs.read("/colorOrder"); if (co !== undefined) { const o = colorOrderFromString(co.split("\n")[0].trim()); if (o >= 0) P.colorOrder = o; SIM.serial("Ordre des couleurs : " + colorOrderNames[P.colorOrder]); }
+  const ns = SIM.fs.read("/network-setup");
+  if (ns !== undefined) { const f = reader(ns); for (let i = 0; i < 3; i++) { const ip = f.next().trim(); if (validIP(ip)) P.IP_CIBLE[i] = ip; } for (let i = 0; i < 3; i++) { const p = toInt(f.next()); if (p > 0 && p < 65536) P.OUT_PORT[i] = p; } }
+  const bs = SIM.fs.read("/blob-setup");
+  if (bs !== undefined) { const f = reader(bs); const ad = f.next().trim(), d = toInt(f.next()); if (isValidBlobAddress(ad)) P.blobAddr = ad; if (d >= 1 && d <= BLOB_MAX_DMX) P.blobDmx = d; }
+  if (P.variantAP) {
+    SIM.mode = "AP";
+    ["", "=== WIFI AP DEBUG ===", "Hostname: " + P.Hostname, "SSID: " + P.Hostname.slice(0, 28) + "-AP", "PASS: password", "softAPConfig: OK", "softAP start: OK", "AP IP: " + SIM.AP_IP, "AP channel: 1", "====================="].forEach(l => SIM.serial(l));
+    P.IP_CIBLE[4] = SIM.AP_IP;
+    for (let i = 0; i < 4; i++) if (P.IP_CIBLE[i] === "255.255.255.255") P.IP_CIBLE[i] = "192.168.4.255";
+  } else {
+    if (!SIM.autoConnect(P.Hostname)) { drawStrip(); return; }
+    SIM.serial("Connected to WiFi"); P.IP_CIBLE[4] = SIM.STA_IP;
+  }
+  SIM.serial("Starting UDP"); SIM.serial("Local port listen : 8888");
+  HelloWorld();
+  SIM.serial("Serveur démarré.");
+  setRange(0, P.NUMPIXELS - 1, 0, 0, 0, 0);
+  if (SIM.fs.exists("/autostart")) { SIM.serial("Fichier 'autostart' trouvé."); read_memory_config("/autostart"); } else SIM.serial("Fichier 'autostart' non trouvé.");
+  set_dimmer(P.dimmer);
+  SIM.every(loopTick, 5);
+  drawStrip();
+};
+DEVICE.onPowerOff = function () { if (P) { P.cur.forEach(c => c.fill(0)); } drawStrip(); stopStream(); };
+DEVICE.apSSID = () => (P ? P.Hostname : "Pixled").slice(0, 28) + "-AP";
+
+/* ---------- pages web (serverpix.h & co) ---------- */
+const PAGES = {};
+const nav = (p, l) => '<button type="button" data-go="' + p + '">' + l + "</button>";
+PAGES["/"] = () => '<div class="esp px"><form><h1>Welcome to ' + esc(P.Hostname) + ' Configuration</h1><div class="menu">' + nav("/network", "Network") + '</div><div class="menu">' + nav("/pixControl", "pixControl") + nav("/Memory", "Memory") + '</div><div class="menu">' + nav("/tools", "Tools") + "</div></form></div>";
+PAGES["/network"] = () => '<div class="esp px"><form><h1>Network Configuration</h1><div class="menu">' + nav("/", "Return to Home") + '</div><hr><div>'
+  + '<label for="IP1Field">IP isole :</label><input type="text" id="IP1Field" value="' + esc(P.IP_CIBLE[1]) + '"><label for="Port1Field">Port isole :</label><input type="number" id="Port1Field" value="' + P.OUT_PORT[1] + '"><hr>'
+  + '<label for="IP2Field">IP control :</label><input type="text" id="IP2Field" value="' + esc(P.IP_CIBLE[0]) + '"><label for="Port2Field">Port control :</label><input type="number" id="Port2Field" value="' + P.OUT_PORT[0] + '"></div><hr><div class="butonFonction"><button type="button" data-act="sendNetwork">Set Network Config</button></div></form></div>';
+const hex = c => "#" + c.map(v => v.toString(16).padStart(2, "0").toUpperCase()).join("");
+PAGES["/pixControl"] = () => {
+  const ratio = P.strobDuration > 0 ? Math.floor(P.strobHold * 100 / P.strobDuration) : 0;
+  let opts = ""; for (let i = -2; i <= 15; i++) opts += '<option value="' + i + '"' + (i === P.program ? " selected" : "") + ">" + i + "</option>";
+  let mem = ""; for (let m = 1; m <= 8; m++) mem += '<button type="button" data-act="slot" data-slot="' + m + '">Record Memory_' + m + "</button> " + (m === 4 ? "<br>" : "");
+  return '<div class="esp px"><form><h1>PixControl</h1><div class="menu">' + nav("/", "Return to Home") + "</div>"
+    + '<div><label for="numPixels">Number of Pixels (1-512): </label><input type="number" id="numPixels" min="1" max="512" value="' + P.NUMPIXELS + '"></div>'
+    + '<div><label for="colorOrder">Color Order: </label><select id="colorOrder">' + colorOrderNames.map((n, i) => '<option value="' + n + '"' + (i === P.colorOrder ? " selected" : "") + ">" + n + "</option>").join("") + "</select></div>"
+    + '<div class="flex"><div><label for="programSelect">Select Program (-2 to 15): </label><select id="programSelect">' + opts + "</select></div>"
+    + '<div><label for="colorUp">Color Program Up:</label><input type="color" id="colorUp" value="' + hex(P.color_program_up[0]) + '"></div>'
+    + '<div><label for="colorDown">Color Program Down:</label><input type="color" id="colorDown" value="' + hex(P.color_program_down[0]) + '"></div></div>'
+    + '<div class="flex"><div><label for="upTime">Up Time (ms &gt; 0):</label><input type="number" id="upTime" min="1" value="' + P.up_time + '"></div><div><label for="downTime">Down Time (ms &gt; 0):</label><input type="number" id="downTime" min="1" value="' + P.down_time + '"></div></div>'
+    + '<div class="flex"><div><label for="programTimeDelay">Program Time Delay (ms &gt; 0):</label><input type="number" id="programTimeDelay" min="1" value="' + P.programTIME_DELAY + '"></div><div><label for="deltaSelectedPix">Delta Selected Pixel (&gt; 0):</label><input type="number" id="deltaSelectedPix" min="1" value="' + P.deltaSELECTEDPIX + '"></div></div>'
+    + '<div class="flex"><div><label for="Tstrob">Strob (true/false):</label><select id="Tstrob"><option value="false"' + (!P.Tstrob ? " selected" : "") + '>False</option><option value="true"' + (P.Tstrob ? " selected" : "") + ">True</option></select></div>"
+    + '<div><label for="strobDuration">Strob Duration (ms):</label><input type="number" id="strobDuration" min="1" value="' + P.strobDuration + '"></div>'
+    + '<div><label for="strobHoldRatio">Strob Hold Ratio (%):</label><input type="range" id="strobHoldRatio" min="0" max="100" value="' + ratio + '"><span id="strobHoldDisplay">' + ratio + "%</span></div></div>"
+    + "<div><h2>Memory Slots</h2>" + mem + "</div></form></div>";
+};
+PAGES["/Memory"] = () => '<div class="esp px"><form><h1>Memory Configuration</h1><div class="menu">' + nav("/", "Return to Home") + '</div><hr><div id="menuMemoryField"><label for="menuMemorySelect">Select Memory :</label><select id="menuMemorySelect">'
+  + memNames().map(n => '<option value="' + esc(n) + '">' + esc(n) + "</option>").join("") + '</select></div><div class="butonFonction"><button type="button" data-act="recallMemory">Recall Select Memory</button><button type="button" data-act="deleteMemory">Delete Select Memory</button><hr><label for="memoryTextField">Memory Name:</label><input type="text" id="memoryTextField" value="MyMemory"></div><div class="butonFonction"><button type="button" data-act="recordMemory">Record New Memory</button></div></form></div>';
+PAGES["/tools"] = () => '<div class="esp px"><form><h1>Tools</h1><div class="menu">' + nav("/", "Return to Home") + '</div><hr><div class="menu">' + nav("/pixControl", "pixControl") + '</div><div class="menu">' + nav("/quickLink", "QuickLink") + '</div><hr><div class="butonFonction"><button type="button" data-act="autostart">set autostart</button></div><hr><div class="butonFonction">'
+  + (P.variantAP ? "" : '<button type="button" data-act="restartAP">restart Access Point</button>') + nav("/hostname", "Hostname") + nav("/blob", "OSC Blob") + '</div><hr><div><label>Firmware : 0b20 (' + (P.variantAP ? "AP" : "STA") + ")</label></div></form></div>";
+PAGES["/quickLink"] = () => '<div class="esp px"><form><h1>Recall Memory</h1><div class="menu">' + memNames().map(n => '<button type="button" data-act="quick" data-name="' + esc(n) + '">' + esc(n) + "</button>").join("") + "</div></form></div>";
+PAGES["/hostname"] = () => '<div class="esp px"><form><h1>Hostname</h1><div class="menu">' + nav("/tools", "Return to Tools") + '</div><hr><label for="hn">Hostname (1..32, A-Z 0-9 -)</label><input type="text" id="hn" value="' + esc(P.Hostname) + '" style="font-size:20px;width:70%;margin:6px auto;text-align:center"><hr><div class="butonFonction"><button type="button" data-act="saveHostname">Save &amp; reboot</button></div></form></div>';
+PAGES["/blob"] = () => '<div class="esp px"><form><h1>OSC Blob</h1><div class="menu">' + nav("/tools", "Return to Tools") + '</div><hr><p>OSC-port8888 : <b>' + esc(P.blobAddr) + "</b> %blob</p><p>Format : un univers DMX (512 octets max), R G B par pixel à partir de l'adresse DMX : " + blobPixelCount() + " pixels pilotés (canaux " + P.blobDmx + " à " + (P.blobDmx + blobPixelCount() * 3 - 1) + ")</p><p>OSC-port8888 : <b>/dmx/patch</b> %adresse(1-510) &mdash; retour au control : /dmx/patch/done %adresse %pixels (aussi avec chaque helloworld)</p>"
+  + '<label for="blobAddr">OSC Address</label><input type="text" id="blobAddr" value="' + esc(P.blobAddr) + '"><label for="blobDmx">DMX Address (1-510)</label><input type="number" id="blobDmx" min="1" max="510" value="' + P.blobDmx + '"><hr><div class="butonFonction"><button type="button" data-act="saveBlob">Save</button></div></form></div>';
+DEVICE.pages = PAGES;
+DEVICE.acts = {
+  sendNetwork() {
+    const ip1 = $("IP1Field").value, p1 = $("Port1Field").value, ip0 = $("IP2Field").value, p0 = $("Port2Field").value;
+    const ipOk = ip => { const s = ip.split("."); return s.length === 4 && s.every(x => { const n = parseInt(x, 10); return !isNaN(n) && n >= 0 && n <= 255; }); };
+    const pOk = p => { const n = parseInt(p, 10); return !isNaN(n) && n >= 1 && n <= 65535; };
+    if (!ipOk(ip1)) return web.alert("Invalid IP for IP isole. Please enter a valid IP address.");
+    if (!pOk(p1)) return web.alert("Invalid port for Port isole. Please enter a valid port number (1-65535).");
+    if (!ipOk(ip0)) return web.alert("Invalid IP for IP control. Please enter a valid IP address.");
+    if (!pOk(p0)) return web.alert("Invalid port for Port control. Please enter a valid port number (1-65535).");
+    ["Network configuration received:", "IP isole: " + ip1, "Port isole: " + p1, "IP control: " + ip0, "Port control: " + p0].forEach(l => SIM.serial(l));
+    if (!validIP(ip0) || !validIP(ip1)) return web.alert("Invalid network config");
+    P.OUT_PORT[0] = toInt(p0); P.IP_CIBLE[0] = ip0; P.OUT_PORT[1] = toInt(p1); P.IP_CIBLE[1] = ip1; saveNetworkConfig();
+    web.alert("Network config saved (network-setup), used at next start."); renderAll();
+  },
+  slot(el) { write_memory_config("QLmemory_" + el.dataset.slot); },
+  recallMemory() { const m = $("menuMemorySelect").value; if (m) read_memory_config(m); web.alert("Memory data recalled successfully!"); },
+  deleteMemory() { const m = $("menuMemorySelect").value; if (m && !isSystemFile(m)) delete_file2(m); SIM.serial("delete : " + m); web.alert("Memory data deleted successfully!"); web.render(); },
+  recordMemory() { const n = filterSpecialCharacters($("memoryTextField").value); if (n && !isSystemFile(n)) write_memory_config(n); web.alert("Memory data record successfully!"); },
+  autostart() { write_memory_config("autostart"); web.alert("Configuration initiale enregistrée dans la mémoire flash!"); },
+  restartAP() { web.alert("Le PixLed redémarre en point d'accès de configuration"); setTimeout(() => SIM.wifiManagerReset(), 200); },
+  quick(el) { read_memory_config(el.dataset.name); },
+  saveHostname() { const hn = $("hn").value.trim(); if (!isValidHostname(hn)) return web.alert("Hostname invalide (1..32, A-Z 0-9 -)."); SIM.fs.write("/hostname", hn + "\r\n"); P.Hostname = hn; rebuildIdentity(); web.alert("Hostname enregistre. Reboot..."); SIM.reboot(1200); },
+  saveBlob() {
+    const ad = $("blobAddr").value.trim(), d = toInt($("blobDmx").value);
+    if (!isValidBlobAddress(ad) || d < 1 || d > BLOB_MAX_DMX) return web.alert("Valeurs invalides : adresse OSC commençant par / (A-Z 0-9 / _ - .), adresse DMX 1-510");
+    P.blobAddr = ad; P.blobDmx = d; saveBlobConfig(); sendDmxPatchDone(); web.alert("OSC Blob : " + P.blobAddr + ", adresse DMX " + P.blobDmx);
+  }
+};
+DEVICE.onChange = function (e) {
+  const id = e.target.id, v = e.target.value;
+  if (id === "numPixels") { const n = toInt(v); if (n >= 1 && n <= 512) { applyNumPixels(n); saveNumPixels(); } }
+  else if (id === "colorOrder") setColorOrder(colorOrderFromString(v));
+  else if (id === "programSelect") { P.program = toInt(v); if (P.program === 0) setRange(0, P.NUMPIXELS - 1, P.up_time, ...P.color_program_up[0]); }
+  else if (id === "colorUp" || id === "colorDown") {
+    const h = v.replace("#", ""), c = h.length < 6 ? [0, 0, 0] : [0, 2, 4].map(k => parseInt(h.substr(k, 2), 16) || 0);
+    if (id === "colorUp") { P.color_program_up[0] = c; if (P.program === 0) setRange(0, P.NUMPIXELS - 1, P.up_time, ...c); } else P.color_program_down[0] = c;
+  }
+  else if (id === "upTime") { const n = toInt(v); if (n > 0) P.up_time = n; }
+  else if (id === "downTime") { const n = toInt(v); if (n > 0) P.down_time = n; }
+  else if (id === "programTimeDelay") { const n = toInt(v); if (n > 0) P.programTIME_DELAY = n; }
+  else if (id === "deltaSelectedPix") { const n = toInt(v); if (n > 0) P.deltaSELECTEDPIX = n; }
+  else if (id === "Tstrob") P.Tstrob = v === "true";
+  else if (id === "strobDuration") { const n = toInt(v); if (n > 0) P.strobDuration = n; setRatio(toInt($("strobHoldRatio").value)); }
+  else if (id === "strobHoldRatio") setRatio(toInt(v));
+  renderAllSoon();
+};
+DEVICE.onInput = function (e) { if (e.target.id === "strobHoldRatio") { $("strobHoldDisplay").innerHTML = e.target.value + "%"; setRatio(toInt(e.target.value)); } };
+function setRatio(r) { P.ratio = clamp(r, 0, 100); P.strobHold = Math.floor(P.strobDuration * P.ratio / 100); }
+
+/* ---------- univers de test ---------- */
+function universe(kind) {
+  const u = new Array(512).fill(0), st = P ? P.blobDmx - 1 : 0, n = P ? blobPixelCount() : 8;
+  for (let i = 0; i < n; i++) {
+    let c = [0, 0, 0];
+    if (kind === "red") c = [255, 0, 0]; else if (kind === "white") c = [128, 128, 128];
+    else if (kind === "rainbow") { const h = (i / Math.max(1, n) + (Date.now() / 4000)) % 1, k = x => Math.round(255 * Math.max(0, Math.min(1, Math.abs(((h * 6 + x) % 6) - 3) - 1))); c = [k(0), k(4), k(2)]; }
+    for (let j = 0; j < 3; j++) if (st + i * 3 + j < 512) u[st + i * 3 + j] = c[j];
+  }
+  return u;
+}
+let streamId = 0;
+function sendUniverse(kind) { SIM.receive(P ? P.blobAddr : "/dmx/universe", [bA(universe(kind))], SIM.pcIP(), 8888, SIM.ip()); }
+function stopStream() { if (streamId) { clearInterval(streamId); streamId = 0; $("uniStream").setAttribute("aria-pressed", "false"); $("uniStream").textContent = "Flux 25 im/s"; } }
+
+/* ---------- panneaux ---------- */
+DEVICE.flux = {
+  control: { label: "control", color: "var(--f-control)", on: true },
+  broadcast: { label: "broadcast", color: "var(--f-broadcast)", on: true },
+  reply: { label: "réponse directe", color: "var(--f-groupe)", on: true },
+  in: { label: "entrant", color: "var(--f-in)", on: true }
+};
+DEVICE.storeKey = "pixled-sim-v1";
+DEVICE.emptyLog = "Aucun message. Essayez /ALUM 0 7 1000 255 0 0 ou un univers de test.";
+DEVICE.chips = ["/ALUM 0 7 1000 255 0 0", "/ALUM 0 7 2000 0 0 255", "/PROGRAM 3", "/PROGRAM +", "/PROGRAM 0", "/PROGRAM -1", "/SETPROGRAM/color 255 120 0 0 0 30", "/SETPROGRAM/speed 300 900 150 1", "/DIMMER 60", "/brightness 40", "/NUMPIXEL 60", "/COLORORDER BRG", "/PIX 2 500 0 255 0 0 7 0 0 255", "/dmx/patch 4", "/memory/record chaud", "/memory/recall chaud", "/memory/list", "/autostart 1", "/helloworld", "/POOL_REQUEST 1", "/network/printState"];
+DEVICE.fileRoles = (p, l) => {
+  const mem = ["program", "up_time (ms)", "down_time (ms)", "couleur down R,G,B", "couleur up R,G,B", "deltaSELECTEDPIX", "programTIME_DELAY (ms)", "Tstrob (1/0)", "strobDuration (ms)", "strobHold (ms)"];
+  if (p === "/numPixelFile") return ["NUMPIXELS"]; if (p === "/colorOrder") return ["ordre des couleurs"]; if (p === "/hostname") return ["hostname"];
+  if (p === "/network-setup") return ["IP control", "IP isolé", "IP groupe", "port control", "port isolé", "port groupe", "état control", "état isolé", "état groupe"];
+  if (p === "/blob-setup") return ["adresse OSC du blob", "adresse DMX de départ"];
+  return mem;
+};
+DEVICE.fileNote = p => isSystemFile(p) ? "fichier de réglage (exclu des mémoires)" : p === "/autostart" ? "mémoire rechargée au démarrage" : "mémoire (une valeur par ligne)";
+DEVICE.render = function () {
+  if (!P) return;
+  $("fwSTA").setAttribute("aria-pressed", SIM.extra.variantAP ? "false" : "true"); $("fwAP").setAttribute("aria-pressed", SIM.extra.variantAP ? "true" : "false");
+  $("btn2").setAttribute("aria-pressed", P.btn2 ? "false" : "true");
+  $("stateLine").innerHTML = !SIM.power ? "hors tension" : SIM.mode === "PORTAL" ? "portail WiFiManager « " + esc(P.Hostname) + " »" : '<span class="bled' + (P.led ? "" : " on") + '"></span>' + SIM.ip() + " · " + P.NUMPIXELS + " px · programme " + P.program + (P.Tstrob ? " · strob" : "");
+  $("devInfo").innerHTML = "<dt>Wi-Fi</dt><dd>" + (!SIM.power ? '<span class="pill off">éteint</span>' : SIM.mode === "AP" ? '<span class="pill warn">AP ' + esc(DEVICE.apSSID()) + "</span>" : SIM.mode === "PORTAL" ? '<span class="pill warn">portail WiFiManager</span>' : '<span class="pill on">réseau « ' + esc(SIM.wifiCreds.ssid) + " »</span>") + "</dd>"
+    + "<dt>DEVICE_NAME</dt><dd>" + esc(P.DEVICE_NAME) + "</dd><dt>Firmware</dt><dd>0b20 (" + (P.variantAP ? "AP" : "STA") + ")</dd>"
+    + "<dt>control</dt><dd>" + esc(P.IP_CIBLE[0]) + ":" + P.OUT_PORT[0] + "</dd><dt>broadcast</dt><dd>" + esc(P.IP_CIBLE[3]) + ":" + P.OUT_PORT[3] + "</dd>"
+    + "<dt>blob</dt><dd>" + esc(P.blobAddr) + " · DMX " + P.blobDmx + " · " + blobPixelCount() + " px</dd>"
+    + "<dt>autostart</dt><dd>" + (SIM.fs.exists("/autostart") ? '<span class="pill on">mémoire présente</span>' : '<span class="pill off">aucune</span>') + "</dd>";
+  const U = P.color_program_up[0], D = P.color_program_down[0], sw = c => '<span style="display:inline-block;width:10px;height:10px;border-radius:2px;vertical-align:middle;background:rgb(' + c.join(",") + ')"></span> ' + c.join(",");
+  $("ramInfo").innerHTML = "<dt>program</dt><dd>" + P.program + "</dd><dt>NUMPIXELS</dt><dd>" + P.NUMPIXELS + "</dd><dt>dimmer</dt><dd>" + P.dimmer + "</dd><dt>ordre</dt><dd>" + colorOrderNames[P.colorOrder] + "</dd>"
+    + "<dt>couleur up</dt><dd>" + sw(U) + "</dd><dt>couleur down</dt><dd>" + sw(D) + "</dd><dt>up / down</dt><dd>" + P.up_time + " / " + P.down_time + " ms</dd><dt>délai / delta</dt><dd>" + P.programTIME_DELAY + " ms / " + P.deltaSELECTEDPIX + "</dd><dt>strob</dt><dd>" + (P.Tstrob ? "oui" : "non") + " · " + P.strobDuration + " ms · tenue " + P.strobHold + " ms</dd>";
+  drawStrip();
+};
+DEVICE.init = function () {
+  $("fwSTA").onclick = () => { SIM.extra.variantAP = false; SIM.save(); renderAll(); };
+  $("fwAP").onclick = () => { SIM.extra.variantAP = true; SIM.save(); renderAll(); };
+  const b = $("btn1");
+  b.addEventListener("pointerdown", e => { e.preventDefault(); b.classList.add("pressed"); b1(true); });
+  const up = () => { if (b.classList.contains("pressed")) { b.classList.remove("pressed"); b1(false); } };
+  b.addEventListener("pointerup", up); b.addEventListener("pointerleave", up);
+  $("btn2").onclick = () => b2(P.btn2);
+  document.addEventListener("keydown", e => {
+    const tag = (e.target.tagName || "").toLowerCase(); if (["input", "select", "textarea"].includes(tag) || e.repeat || e.ctrlKey || e.metaKey) return;
+    if (e.key.toLowerCase() === "b") { b.classList.add("pressed"); b1(true); } else if (e.key.toLowerCase() === "n") b2(P.btn2);
+  });
+  document.addEventListener("keyup", e => { if (e.key.toLowerCase() === "b") up(); });
+  document.querySelectorAll("[data-uni]").forEach(x => x.onclick = () => sendUniverse(x.dataset.uni));
+  $("uniStream").onclick = () => { if (streamId) return stopStream(); streamId = setInterval(() => sendUniverse("rainbow"), 40); $("uniStream").setAttribute("aria-pressed", "true"); $("uniStream").textContent = "Arrêter le flux"; };
+};
+
+initCommon();
+</script>
+</body>
+</html>

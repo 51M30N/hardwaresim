@@ -1,0 +1,889 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulateur Eos Server App</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Établi de régie : appareil à gauche, son interface web au centre, le réseau à droite */
+  --bg: #e4e7ea;
+  --panel: #f7f8f9;
+  --ink: #1b2026;
+  --muted: #5d6670;
+  --line: #c9ced4;
+  --accent: #1f56c8;
+  --housing: #2c3136;
+  --f-isole: #1f56c8;
+  --f-control: #7a3fc4;
+  --f-groupe: #c46a12;
+  --f-broadcast: #0d8577;
+  --f-dev: #2f7d32;
+  --f-in: #5d6670;
+  --err: #b3261e;
+  --font-display: "IBM Plex Sans Condensed", "Arial Narrow", sans-serif;
+  --font-body: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.45; }
+button, input, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+code { font-family: var(--font-mono); font-size: .92em; }
+
+header.top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; padding: 16px 20px 6px; }
+header.top h1 { font-family: var(--font-display); font-size: 26px; margin: 0; letter-spacing: .01em; text-wrap: balance; }
+header.top .sub { color: var(--muted); font-size: 14px; }
+.hints { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 0 20px 12px; color: var(--muted); font-size: 13px; }
+.hints kbd { font-family: var(--font-mono); font-size: 12px; background: var(--panel); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; color: var(--ink); }
+
+main.bench { display: grid; gap: 16px; padding: 0 20px 24px; grid-template-columns: minmax(280px, 340px) minmax(320px, 400px) minmax(360px, 1fr); align-items: start; }
+@media (max-width: 1180px) { main.bench { grid-template-columns: minmax(280px, 1fr) minmax(320px, 1fr); } .col-osc { grid-column: 1 / -1; } }
+@media (max-width: 720px) { main.bench { grid-template-columns: 1fr; padding: 0 16px 24px; } header.top, .hints { padding-left: 16px; padding-right: 16px; } }
+
+.col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+.card h2 { font-family: var(--font-display); font-size: 17px; margin: 0 0 10px; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.card h2 small { font-family: var(--font-body); font-weight: 400; font-size: 12px; color: var(--muted); }
+
+.housing { background: linear-gradient(160deg, #363c42, var(--housing) 60%); border-radius: 22px; padding: 18px 14px 16px; color: #e8ecef; box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 6px 14px rgba(0,0,0,.18); position: relative; }
+.housing .brand { font-family: var(--font-display); letter-spacing: .22em; font-size: 12px; color: #aab3bb; text-align: center; margin-bottom: 14px; }
+.housing.off .live { opacity: .4; }
+.housing .state-line { margin-top: 12px; font-family: var(--font-mono); font-size: 12px; color: #c9d0d6; text-align: center; min-height: 18px; }
+.lbl { font-size: 11px; color: #aab3bb; text-align: center; font-family: var(--font-mono); }
+.hbtn { width: 58px; height: 58px; border-radius: 50%; border: none; cursor: pointer; touch-action: none;
+  background: radial-gradient(circle at 40% 35%, #f3f5f6, #b9c0c6 75%); box-shadow: 0 4px 0 #7e868d, 0 6px 10px rgba(0,0,0,.35); }
+.hbtn.pressed { transform: translateY(3px); box-shadow: 0 1px 0 #7e868d, 0 2px 4px rgba(0,0,0,.35); }
+.toggle { display: inline-flex; border: 1px solid #586068; border-radius: 8px; overflow: hidden; }
+.toggle button { background: #3a4046; border: none; color: #c9d0d6; padding: 5px 12px; cursor: pointer; font-family: var(--font-mono); font-size: 12px; }
+.toggle button[aria-pressed="true"] { background: #e8ecef; color: #1b2026; }
+
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; font-size: 13px; margin: 0; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; font-family: var(--font-mono); font-size: 12.5px; overflow-wrap: anywhere; }
+.pill { display: inline-block; font-size: 11.5px; font-family: var(--font-mono); padding: 1px 7px; border-radius: 99px; border: 1px solid currentColor; }
+.pill.on { color: var(--f-broadcast); } .pill.off { color: var(--muted); } .pill.warn { color: var(--f-groupe); }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.btn { background: var(--accent); color: #fff; border: 1px solid var(--accent); border-radius: 6px; padding: 6px 12px; cursor: pointer; font-size: 14px; }
+.btn.ghost { background: transparent; color: var(--accent); }
+.btn.danger { background: transparent; color: var(--err); border-color: var(--err); }
+.btn.small { padding: 3px 9px; font-size: 13px; }
+label.check { display: flex; gap: 8px; align-items: flex-start; font-size: 13.5px; }
+label.check input { margin-top: 3px; }
+.note { font-size: 12.5px; color: var(--muted); margin: 8px 0 0; }
+.field { display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
+.field input, .field select { padding: 5px 7px; border: 1px solid var(--line); border-radius: 6px; background: #fff; font-family: var(--font-mono); font-size: 13px; }
+
+/* Téléphone */
+.phone { background: #15181b; border-radius: 30px; padding: 12px 10px 14px; box-shadow: 0 8px 18px rgba(0,0,0,.2); }
+.addr { display: flex; align-items: center; gap: 6px; background: #2a2f34; color: #d8dde2; border-radius: 10px; padding: 5px 8px; font-family: var(--font-mono); font-size: 12px; margin-bottom: 8px; }
+.addr button { background: none; border: none; color: #d8dde2; cursor: pointer; padding: 0 4px; font-size: 14px; }
+.addr .url { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.screen { position: relative; border-radius: 14px; overflow: hidden; height: 620px; background: #fff; }
+.screen .scroll { position: absolute; inset: 0; overflow-y: auto; }
+.phone-caption { color: #9aa3ab; font-size: 12px; text-align: center; margin-top: 8px; }
+.esp { min-height: 620px; }
+.esp.plain { background: #fff; text-align: left; font-family: "Times New Roman", serif; padding: 10px; color: #000; white-space: pre-wrap; }
+.esp.portal { background: #fff; font-family: verdana, sans-serif; text-align: center; padding: 10px; color: #000; }
+.esp.portal h1, .esp.portal h3 { font-weight: normal; }
+.esp.portal input { display: block; width: 100%; padding: 6px; margin: 4px 0 8px; border: 1px solid #ccc; border-radius: 4px; }
+.esp.portal button.wm { background: #1fa3ec; color: #fff; border: 0; border-radius: 4px; width: 100%; padding: 9px; font-size: 15px; margin: 6px 0; cursor: pointer; }
+.esp.portal .net { display: block; text-align: left; color: #1fa3ec; padding: 4px 0; cursor: pointer; background: none; border: none; font-size: 15px; }
+.esp.dead { background: #f1f1f1; color: #555; font-family: var(--font-body); padding: 40px 18px; }
+.esp.dead h1 { font-size: 18px; }
+
+.dlg-back { position: absolute; inset: 0; background: rgba(0,0,0,.35); display: flex; align-items: flex-start; justify-content: center; padding-top: 70px; z-index: 5; }
+.dlg { background: #fff; border-radius: 12px; width: 86%; padding: 16px 16px 12px; box-shadow: 0 8px 24px rgba(0,0,0,.3); font-family: var(--font-body); font-size: 14px; text-align: left; color: #000; }
+.dlg .from { font-weight: 600; margin-bottom: 8px; font-size: 13px; }
+.dlg .act { text-align: right; margin-top: 12px; display: flex; justify-content: flex-end; gap: 6px; }
+.dlg .act button { background: var(--accent); color: #fff; border: 1px solid var(--accent); border-radius: 99px; padding: 5px 18px; cursor: pointer; }
+.dlg .act button.sec { background: #fff; color: var(--accent); }
+.dlg pre { max-height: 300px; overflow: auto; background: #f3f4f6; border-radius: 6px; padding: 8px; font-size: 11.5px; font-family: var(--font-mono); white-space: pre-wrap; }
+
+/* OSC */
+.tabs { display: flex; flex-wrap: wrap; gap: 2px; border-bottom: 1px solid var(--line); margin: -4px -14px 12px; padding: 0 10px; }
+.tabs button { background: none; border: none; border-bottom: 2px solid transparent; padding: 7px 10px; cursor: pointer; color: var(--muted); font-weight: 500; }
+.tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+.tabs .count { font-family: var(--font-mono); font-size: 11px; color: var(--muted); margin-left: 3px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 12.5px; margin-bottom: 8px; }
+.legend label { display: flex; align-items: center; gap: 5px; }
+.dot { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
+.log { height: 470px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; background: #fff; font-family: var(--font-mono); font-size: 12px; }
+.log table { border-collapse: collapse; width: 100%; }
+.log td { padding: 4px 8px; border-bottom: 1px solid #eef0f2; vertical-align: top; }
+.log td.t { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.log td.f { white-space: nowrap; }
+.log td.f span { display: inline-block; padding: 0 6px; border-radius: 4px; color: #fff; font-size: 11px; }
+.log td.d { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.log td.a { overflow-wrap: anywhere; }
+.log .args { color: var(--muted); }
+.log .args b { color: var(--ink); font-weight: 600; }
+.log .args i { font-style: normal; font-size: 10px; color: var(--f-groupe); margin-right: 1px; }
+.log .empty { padding: 30px; text-align: center; color: var(--muted); font-family: var(--font-body); }
+.log tr.lost td { color: var(--err); }
+.serial { height: 470px; overflow: auto; border-radius: 8px; background: #101418; color: #cfe3cf; font-family: var(--font-mono); font-size: 12px; padding: 8px 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.sendbox { display: flex; gap: 8px; }
+.sendbox input { flex: 1; min-width: 0; font-family: var(--font-mono); font-size: 13px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+.sendbox select { font-family: var(--font-mono); font-size: 12px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.chips button { font-family: var(--font-mono); font-size: 11.5px; background: #fff; border: 1px solid var(--line); border-radius: 99px; padding: 3px 9px; cursor: pointer; }
+.chips button:hover { border-color: var(--accent); color: var(--accent); }
+.from-line { font-size: 12.5px; color: var(--muted); margin: 0 0 8px; }
+.files { width: 100%; border-collapse: collapse; font-size: 13px; }
+.files th { text-align: left; font-weight: 500; color: var(--muted); border-bottom: 1px solid var(--line); padding: 4px 6px; font-size: 12px; }
+.files td { padding: 5px 6px; border-bottom: 1px solid #e3e6e9; font-family: var(--font-mono); font-size: 12.5px; overflow-wrap: anywhere; }
+.files td.n { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+.files button { font-size: 12px; background: none; border: 1px solid var(--line); border-radius: 5px; padding: 1px 7px; cursor: pointer; }
+.fileview { margin-top: 10px; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-family: var(--font-mono); font-size: 12px; white-space: pre; overflow: auto; max-height: 300px; }
+.fileview ol { margin: 0; padding-left: 38px; } .fileview li::marker { color: var(--muted); }
+.fileview .why { color: var(--muted); font-family: var(--font-body); white-space: normal; margin-bottom: 4px; }
+.fileview .role { color: var(--muted); }
+.peer { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: #fff; display: grid; gap: 4px; font-size: 13px; }
+.peer + .peer { margin-top: 8px; }
+.peer .nm { font-family: var(--font-mono); font-size: 12.5px; overflow-wrap: anywhere; }
+.mini { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.mini th, .mini td { text-align: left; padding: 4px 6px; border-bottom: 1px solid #e3e6e9; vertical-align: top; }
+.mini th { color: var(--muted); font-weight: 500; font-size: 12px; }
+.mini td { font-family: var(--font-mono); overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+.card .toggle { border-color: var(--line); }
+.card .toggle button { background: #fff; color: var(--ink); }
+.card .toggle button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+#modalHost { position: absolute; inset: 0; z-index: 4; }
+#modalHost[hidden] { display: none; }
+
+.board { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center; }
+.chip { background: #1d3b2a; border: 1px solid #2f5c42; border-radius: 6px; padding: 10px; font-family: var(--font-mono); font-size: 11px; color: #9fd3b0; line-height: 1.6; }
+.sw { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.esp.frame { padding: 0; background: #111; }
+.esp.frame iframe { display: block; width: 100%; height: 620px; border: 0; background: #111; }
+.eos { background: #15181c; border-radius: 10px; padding: 10px; color: #d6dde4; font-family: var(--font-mono); font-size: 12px; }
+.eos .cmd { background: #000; color: #f0c040; padding: 6px 8px; border-radius: 4px; min-height: 18px; overflow-wrap: anywhere; }
+.eos .chans { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; margin-top: 8px; }
+.eos .ch { border: 1px solid #333a42; border-radius: 4px; padding: 3px 2px; text-align: center; font-size: 10px; }
+.eos .ch.sel { border-color: #f0c040; color: #f0c040; }
+.eos .ch b { display: block; font-size: 11px; color: #fff; }
+.eos .ch.sel b { color: #f0c040; }
+.eos .eoslog { margin-top: 8px; color: #8fa0b0; font-size: 11px; min-height: 30px; }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Simulateur Eos Server App</h1>
+  <span class="sub">Firmware eosServerApp 4b08 : la page d'origine de l'ESP tourne ici contre un serveur simulé et une console Eos virtuelle (OSC TCP 3032).</span>
+</header>
+<div class="hints"><span>L'interface du téléphone est le code HTML/JS du firmware, extrait du .ino. Le port 8889 reçoit les encodeurs et touches d'une FS8 ou d'une BOITACLIK (/left, /right, /push, /key).</span></div>
+
+<main class="bench">
+  <section class="col" aria-label="Appareil">
+    <div class="housing" id="housing">
+      <div class="brand">EOS SERVER APP</div>
+      <div class="board live">
+        <div class="chip" id="chipInfo">ESP8266</div>
+        <div class="sw">
+          <div class="toggle" role="group" aria-label="Bouton de mode Wi-Fi"><button type="button" id="swAP" aria-pressed="true">AP</button><button type="button" id="swSTA" aria-pressed="false">client</button></div>
+          <div class="lbl">D5 · D6 · D7</div>
+        </div>
+      </div>
+      <div class="state-line" id="stateLine"></div>
+    </div>
+    <div class="card">
+      <h2>Alimentation <small>vue schématique</small></h2>
+      <dl class="kv" id="devInfo"></dl>
+      <div class="row" style="margin-top:12px">
+        <button class="btn" id="reboot">Redémarrer</button>
+        <button class="btn ghost" id="powerOff">Éteindre</button>
+      </div>
+            <p class="note">Le bouton de mode est lu au démarrage : AP local EOS_WHEELS (mot de passe 12345678) ou client du réseau de la régie (WiFiManager). Redémarrer pour changer.</p>
+    </div>
+    <div class="card">
+      <h2>Console Eos virtuelle <small>ETCnomad, OSC TCP 3032</small></h2>
+      <div class="eos" id="eosPanel"></div>
+      <div class="row" style="margin-top:10px"><button class="btn small" id="eosPower">Éteindre Eos</button><span class="note" style="margin:0" id="eosWhere"></span></div>
+      <p class="note">Une console réduite à 20 canaux (1-10 : wash LED, 11-20 : lyres) : elle exécute la ligne de commande (« 1 Thru 5 @ 50 Enter »), renvoie les wheels du canal actif, les softkeys, 10 faders par page et les macros.</p>
+    </div>
+  </section>
+
+  <section class="col" aria-label="Interface web de l'appareil">
+    <div class="phone">
+      <div class="addr"><button id="navBack" aria-label="Page précédente">‹</button><span class="url" id="url"></span><button id="navReload" aria-label="Recharger la page">↻</button></div>
+      <div class="screen"><div class="scroll" id="espScroll"><div id="espView"></div></div><div id="dlgHost"></div></div>
+      <div class="phone-caption" id="phoneCaption"></div>
+    </div>
+  </section>
+
+  <section class="col col-osc" aria-label="Réseau OSC">
+    <div class="card">
+      <h2>Envoyer de l'OSC à l'appareil <small>UDP 8888 (commandes) et 8889 (FS8)</small></h2>
+      <p class="from-line" id="fromLine"></p>
+      
+      <form class="sendbox" id="sendForm">
+        <select id="oscPort" aria-label="Port de destination"><option>8889</option><option>8888</option></select>
+        <input id="oscInput" autocomplete="off" spellcheck="false" aria-label="Message OSC à envoyer" placeholder="/left/1 3">
+        <button class="btn" type="submit">Envoyer</button>
+      </form>
+      <div class="chips" id="chips"></div>
+      
+    </div>
+    <div class="card">
+      <div class="tabs" role="tablist">
+        <button role="tab" aria-selected="true" data-tab="mon">Moniteur OSC<span class="count" id="cntMon"></span></button>
+        
+        <button role="tab" aria-selected="false" data-tab="ser">Moniteur série</button>
+        <button role="tab" aria-selected="false" data-tab="fs">Mémoire flash<span class="count" id="cntFs"></span></button>
+      </div>
+      <div data-panel="mon">
+        <div class="legend" id="legend"></div>
+        <div class="log" id="log"></div>
+        <div class="row" style="margin-top:8px"><button class="btn ghost" id="clearLog">Vider le moniteur</button><span class="note" style="margin:0">Le plus récent en haut. Destinations et ports tels que le firmware les utilise.</span></div>
+      </div>
+      
+      <div data-panel="ser" hidden>
+        <div class="serial" id="serial"></div>
+        <div class="row" style="margin-top:8px"><button class="btn ghost" id="clearSerial">Vider</button><span class="note" style="margin:0">Ce que l'appareil écrit sur son port USB à 115 200 bauds.</span></div>
+      </div>
+      <div data-panel="fs" hidden>
+        <table class="files" id="files"></table>
+        <div id="fileView"></div>
+        <div class="row" style="margin-top:12px"><button class="btn danger" id="wipeFlash">Effacer toute la flash</button><span class="note" style="margin:0">Remet l'appareil à neuf (fichiers, hostname, identifiants Wi-Fi). Conservé dans ce navigateur.</span></div>
+      </div>
+    </div>
+  </section>
+</main>
+<script>
+"use strict";
+/* =====================================================================
+   Base commune des simulateurs hardwareOSC : flash, Wi-Fi, OSC, réseau
+   virtuel, téléphone (interface web), moniteurs. Chaque appareil fournit
+   l'objet DEVICE (voir les fichiers dev-*.js).
+   ===================================================================== */
+const DEVICE = {};
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const toInt = s => { const n = parseInt(String(s).trim(), 10); return isNaN(n) ? 0 : n; };
+function reader(content) { const lines = String(content).split("\n"); let i = 0; return { next() { return i < lines.length ? lines[i++] : ""; }, rest() { const r = lines.slice(i).join("\n"); i = lines.length; return r; }, eof() { return i >= lines.length; } }; }
+function A(t, v) { return { t, v }; }
+const iA = v => A("i", v | 0), sA = v => A("s", String(v)), fA = v => A("f", +v), bA = bytes => A("b", bytes);
+const isStr = (a, i) => !!a[i] && a[i].t === "s";
+const isNum = (a, i) => !!a[i] && (a[i].t === "i" || a[i].t === "f");
+const argInt = (a, i) => !a[i] ? 0 : a[i].t === "f" ? Math.trunc(a[i].v) : a[i].t === "i" ? a[i].v : 0;
+const getStr = (a, i) => isStr(a, i) ? a[i].v : null;
+const filterSpecialCharacters = s => String(s).replace(/[^A-Za-z0-9_-]/g, "");
+const isInteger = s => /^[+-]?\d+$/.test(s);
+const validIP = s => /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.test(String(s)) && String(s).split(".").every(x => +x <= 255);
+function isValidHostname(hn) { return hn.length >= 1 && hn.length <= 32 && hn[0] !== "-" && hn[hn.length - 1] !== "-" && /^[A-Za-z0-9-]+$/.test(hn); }
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const rnd = n => Math.floor(Math.random() * Math.max(0, n));   // random(n) Arduino : 0..n-1
+
+const SIM = {
+  STA_IP: "192.168.1.42", AP_IP: "192.168.4.1", PC_IP: "192.168.1.10",
+  flash: new Map(), wifiCreds: { ssid: "Régie" }, extra: {},
+  power: false, mode: "OFF", ready: true,  // STA | AP | PORTAL | OFF ; ready = serveurs démarrés
+  rows: [], serialLines: [], peers: [], timers: [],
+  ip() { return this.mode === "STA" ? this.STA_IP : this.AP_IP; },
+  pcIP() { return this.mode === "STA" ? this.PC_IP : "192.168.4.2"; },
+  bcast() { return this.mode === "STA" ? "255.255.255.255" : "192.168.4.255"; },
+  online() { return this.power && this.ready && (this.mode === "STA" || this.mode === "AP"); },
+
+  /* ----- stockage ----- */
+  load() {
+    try {
+      const raw = localStorage.getItem(DEVICE.storeKey);
+      if (raw) { const o = JSON.parse(raw); this.flash = new Map(o.flash || []); this.wifiCreds = o.wifiCreds === undefined ? { ssid: "Régie" } : o.wifiCreds; this.extra = o.extra || {}; }
+    } catch (e) {}
+  },
+  save() {
+    try { localStorage.setItem(DEVICE.storeKey, JSON.stringify({ flash: [...this.flash], wifiCreds: this.wifiCreds, extra: this.extra })); } catch (e) {}
+    renderFiles();
+  },
+  fs: {
+    read(p) { return SIM.flash.get(p); },
+    exists(p) { return SIM.flash.has(p); },
+    write(p, c) { SIM.flash.delete(p); SIM.flash.set(p, String(c)); SIM.save(); },
+    remove(p) { const had = SIM.flash.delete(p); SIM.save(); return had; },
+    list(prefix) { return [...SIM.flash.keys()].filter(p => p.startsWith(prefix || "/")); },
+    used() { let n = 0; for (const v of SIM.flash.values()) n += v.length; return n; }
+  },
+
+  /* ----- temporisations (annulées à chaque redémarrage) ----- */
+  later(fn, ms) { const id = setTimeout(() => { SIM.timers = SIM.timers.filter(x => x !== id); fn(); }, ms); this.timers.push(id); return id; },
+  every(fn, ms) { const id = setInterval(fn, ms); this.timers.push(id); return id; },
+  clearTimers() { this.timers.forEach(id => { clearTimeout(id); clearInterval(id); }); this.timers = []; },
+
+  /* ----- journaux ----- */
+  serial(s) { this.serialLines.push(String(s)); if (this.serialLines.length > 800) this.serialLines.splice(0, this.serialLines.length - 800); renderSerialSoon(); },
+  logOut(flux, ip, port, addr, args, note) {
+    this.rows.unshift({ t: now(), flux, dest: ip + ":" + port, addr, args, note });
+    if (this.rows.length > 500) this.rows.length = 500;
+    renderLogSoon();
+  },
+  logIn(addr, args, from, port, lost, note) {
+    this.rows.unshift({ t: now(), flux: "in", dest: from + " → :" + port, addr, args, lost, note });
+    if (this.rows.length > 500) this.rows.length = 500;
+    renderLogSoon();
+  },
+
+  /* ----- envoi OSC : journal + remise aux appareils virtuels du réseau ----- */
+  send(flux, ip, port, addr, args, note) {
+    if (!this.online()) return;
+    this.logOut(flux, ip, port, addr, args, note);
+        const bc = ip.endsWith(".255");
+    this.peers.forEach(p => { if (p.online && p.listen && (bc || p.ip === ip) && p.listen.includes(port)) setTimeout(() => p.recv(addr, args, SIM.ip(), port), 3); });
+  },
+  /* ----- réception OSC (depuis l'ordinateur ou un appareil virtuel) ----- */
+  receive(addr, args, fromIp, port, toIp) {
+    if (!this.online() || (toIp && !toIp.endsWith(".255") && toIp !== this.ip())) {
+      if (fromIp === SIM.pcIP()) this.logIn(addr, args, fromIp, port, true);
+      return;
+    }
+    if (DEVICE.ports && !DEVICE.ports.includes(port)) return;
+    this.logIn(addr, args, fromIp, port, false);
+    DEVICE.onOSC(addr, args, fromIp, port);
+    renderAllSoon();
+  },
+
+  /* ----- démarrage ----- */
+  boot() {
+    this.clearTimers(); web.dlg = []; web.closeModal();
+    this.power = true; this.ready = true; this.serialLines.length = 0;
+    DEVICE.boot();
+    web.history = [];
+    web.go(this.mode === "PORTAL" ? "/portal" : "/", true);
+    renderAll();
+  },
+  reboot(ms) { this.power = false; this.mode = "OFF"; this.clearTimers(); if (DEVICE.onPowerOff) DEVICE.onPowerOff(); web.render(); renderAll(); setTimeout(() => this.boot(), ms || 900); },
+  powerOff() { this.power = false; this.mode = "OFF"; this.clearTimers(); web.dlg = []; if (DEVICE.onPowerOff) DEVICE.onPowerOff(); web.render(); renderAll(); },
+  wifiManagerReset() { this.wifiCreds = null; this.save(); this.serial("WiFiManager : identifiants effacés, redémarrage…"); this.reboot(700); },
+  // WiFiManager.autoConnect : réseau enregistré → STA, sinon portail
+  autoConnect(portalName) {
+    if (this.wifiCreds) { this.mode = "STA"; this.serial("*wm:AutoConnect"); this.serial("*wm:Connecting to SAVED AP: " + this.wifiCreds.ssid); this.serial("*wm:STA IP Address: " + this.STA_IP); return true; }
+    this.mode = "PORTAL"; this.portalName = portalName;
+    this.serial("*wm:AutoConnect"); this.serial("*wm:No wifi saved, skipping"); this.serial("*wm:StartAP with SSID: " + portalName); this.serial("*wm:AP IP address: " + this.AP_IP);
+    return false;
+  }
+};
+function now() { const d = new Date(); return d.toLocaleTimeString("fr-FR", { hour12: false }) + "." + String(d.getMilliseconds()).padStart(3, "0"); }
+
+/* ----- analyse d'une ligne OSC tapée : /adresse arg1 "texte avec espaces" 0.5 ----- */
+function parseOSC(text) {
+  const toks = []; const re = /"([^"]*)"|'([^']*)'|(\S+)/g; let m;
+  while ((m = re.exec(text))) toks.push(m[1] !== undefined ? { q: m[1] } : m[2] !== undefined ? { q: m[2] } : { r: m[3] });
+  if (!toks.length || toks[0].q !== undefined || !toks[0].r.startsWith("/")) return null;
+  const args = toks.slice(1).map(t => {
+    if (t.q !== undefined) return sA(t.q);
+    if (/^[+-]?\d+$/.test(t.r)) return iA(parseInt(t.r, 10));
+    if (/^[+-]?(\d+\.\d*|\.\d+)(e[+-]?\d+)?$/i.test(t.r)) return fA(parseFloat(t.r));
+    const b = /^blob:\[([\d,\s]*)\]$/.exec(t.r);
+    if (b) return bA(b[1].split(",").filter(x => x.trim() !== "").map(x => clamp(+x, 0, 255)));
+    return sA(t.r);
+  });
+  return { address: toks[0].r, args };
+}
+
+/* =====================================================================
+   Téléphone : navigateur simulé
+   ===================================================================== */
+const web = {
+  path: "/", history: [], dlg: [], textPage: "", urlOverride: null,
+  host() { return SIM.mode === "STA" ? SIM.STA_IP : SIM.AP_IP; },
+  go(path, replace) { if (!replace && this.path) this.history.push(this.path); this.path = path; this.urlOverride = null; this.closeModal(); this.render(); $("espScroll").scrollTop = 0; },
+  back() { if (this.history.length) { this.path = this.history.pop(); this.urlOverride = null; this.render(); } },
+  text(msg, url) { this.textPage = msg; this.go("/text"); if (url) { this.urlOverride = url; $("url").textContent = "http://" + this.host() + url; } },
+  alert(text, pre) { this.dlg.push({ kind: "alert", text, pre }); this.renderDlg(); },
+  confirm(text, ok, cancel) { this.dlg.push({ kind: "confirm", text, ok, cancel }); this.renderDlg(); },
+  prompt(text, def, done) { this.dlg.push({ kind: "prompt", text, def, done }); this.renderDlg(); },
+  modal(html) { $("modalHost").innerHTML = html; $("modalHost").hidden = false; },
+  closeModal() { const m = $("modalHost"); if (m) { m.innerHTML = ""; m.hidden = true; } },
+  render() {
+    const v = $("espView");
+    $("url").textContent = SIM.power ? "http://" + this.host() + (this.urlOverride || (this.path.startsWith("/portal") ? "/" : this.path)) : "—";
+    $("phoneCaption").textContent = !SIM.power ? "Appareil éteint ou en cours de démarrage."
+      : SIM.mode === "STA" ? "Téléphone connecté au réseau « " + SIM.wifiCreds.ssid + " », comme l'appareil."
+      : SIM.mode === "AP" ? "Téléphone connecté au point d'accès « " + DEVICE.apSSID() + " » (mot de passe : " + (DEVICE.apPass || "password") + ")."
+      : "Téléphone connecté au portail « " + SIM.portalName + " » (mot de passe : " + (DEVICE.portalPass || "password") + ").";
+    if (!SIM.power || !SIM.ready) { v.innerHTML = '<div class="esp dead"><h1>Ce site est inaccessible</h1><p>' + esc(this.host()) + " n'a pas répondu.</p></div>"; this.renderDlg(); return; }
+    const p = this.path.split("?")[0];
+    let html;
+    if (p === "/text") html = '<div class="esp plain">' + esc(this.textPage) + "</div>";
+    else if (p === "/portal") html = portalPage();
+    else if (p === "/portal/wifi") html = portalWifiPage();
+    else if (DEVICE.pages[p]) html = DEVICE.pages[p](this.path);
+    else html = '<div class="esp plain">404: Page Not Found</div>';
+    v.innerHTML = html;
+    if (DEVICE.afterRender) DEVICE.afterRender(p);
+    this.renderDlg();
+  },
+  renderDlg() {
+    const host = $("dlgHost");
+    if (!this.dlg.length) { host.innerHTML = ""; return; }
+    const d = this.dlg[0];
+    let body = "<div>" + esc(d.text) + "</div>" + (d.pre !== undefined ? "<pre>" + esc(d.pre) + "</pre>" : "");
+    if (d.kind === "prompt") body += '<input id="dlgInput" style="width:100%;margin-top:8px;padding:6px;font:inherit" value="' + esc(d.def == null ? "" : d.def) + '">';
+    let act = d.kind === "confirm" || d.kind === "prompt" ? '<button type="button" class="sec" data-dlg="cancel">Annuler</button><button type="button" data-dlg="ok">OK</button>'
+      : (d.pre !== undefined ? '<button type="button" class="sec" data-dlg="copy">Copier</button>' : "") + '<button type="button" data-dlg="ok">OK</button>';
+    host.innerHTML = '<div class="dlg-back"><div class="dlg" role="dialog" aria-modal="true"><div class="from">' + esc(this.host()) + " indique</div>" + body + '<div class="act">' + act + "</div></div></div>";
+    host.querySelector("[data-dlg=ok]").focus();
+  }
+};
+function portalPage() {
+  return '<div class="esp portal"><h1>' + esc(SIM.portalName) + '</h1><h3>WiFiManager</h3><div style="max-width:260px;margin:0 auto">'
+    + '<button type="button" class="wm" data-go="/portal/wifi">Configure WiFi</button><button type="button" class="wm" data-sys="portalExit">Exit</button></div>'
+    + '<p style="font-size:12px;color:#666;margin-top:20px">Portail ouvert parce qu\'aucun réseau n\'est enregistré (premier démarrage, ou après « restart Access Point » / /restartAP).</p></div>';
+}
+function portalWifiPage() {
+  return '<div class="esp portal"><h3>Réseaux disponibles</h3><div style="max-width:260px;margin:0 auto;text-align:left">'
+    + ["Régie", "Plateau-5G", "Theatre-Public"].map(n => '<button type="button" class="net" data-ssid="' + n + '">' + n + "</button>").join("")
+    + '<label for="wmS">SSID</label><input id="wmS" value="Régie"><label for="wmP">Mot de passe</label><input id="wmP" type="password" value="regie2026">'
+    + '<button type="button" class="wm" data-sys="portalSave">Save</button></div></div>';
+}
+
+/* =====================================================================
+   Rendu des panneaux communs
+   ===================================================================== */
+let _rl = 0, _rs = 0, _ra = 0;
+function renderLogSoon() { if (!_rl) _rl = requestAnimationFrame(() => { _rl = 0; renderLog(); }); }
+function renderSerialSoon() { if (!_rs) _rs = requestAnimationFrame(() => { _rs = 0; renderSerial(); }); }
+function renderAllSoon() { if (!_ra) _ra = requestAnimationFrame(() => { _ra = 0; renderAll(); }); }
+function fmtArg(a) {
+  if (a.t === "b") return "<i>b</i><b>[" + a.v.length + " octets" + (a.v.length ? " : " + esc(a.v.slice(0, 12).join(",")) + (a.v.length > 12 ? ",…" : "") : "") + "]</b>";
+  return "<i>" + a.t + "</i><b>" + esc(a.t === "s" ? '"' + a.v + '"' : a.t === "f" ? (Math.round(a.v * 1e4) / 1e4) : a.v) + "</b>";
+}
+function renderLog() {
+  const rows = SIM.rows.filter(r => DEVICE.flux[r.flux] && DEVICE.flux[r.flux].on);
+  $("cntMon").textContent = SIM.rows.length ? " " + SIM.rows.length : "";
+  if (!rows.length) { $("log").innerHTML = '<div class="empty">' + esc(DEVICE.emptyLog || "Aucun message pour l'instant.") + "</div>"; return; }
+  $("log").innerHTML = "<table>" + rows.slice(0, 200).map(r => {
+    const f = DEVICE.flux[r.flux];
+    return '<tr class="' + (r.lost ? "lost" : "") + '"><td class="t">' + r.t + '</td><td class="f"><span style="background:' + f.color + '">' + (r.flux === "in" ? "↓ " : "↑ ") + f.label + '</span></td><td class="d">' + esc(r.dest) + '</td><td class="a">' + esc(r.addr) + ' <span class="args">' + r.args.map(fmtArg).join(" ") + "</span>"
+      + (r.lost ? " — non reçu : l'appareil n'est pas joignable" : "") + (r.note ? ' <span class="args">— ' + esc(r.note) + "</span>" : "") + "</td></tr>";
+  }).join("") + "</table>";
+}
+function renderLegend() {
+  $("legend").innerHTML = Object.entries(DEVICE.flux).map(([k, f]) => '<label><input type="checkbox" data-flux="' + k + '"' + (f.on ? " checked" : "") + '><span class="dot" style="background:' + f.color + '"></span>' + f.label + "</label>").join("");
+}
+function renderSerial() { const el = $("serial"); el.textContent = SIM.serialLines.join("\n"); el.scrollTop = el.scrollHeight; }
+let viewing = null;
+function renderFiles() {
+  const paths = [...SIM.flash.keys()];
+  $("cntFs").textContent = paths.length ? " " + paths.length : "";
+  if (!paths.length) { $("files").innerHTML = '<tr><td style="font-family:var(--font-body);color:var(--muted)">La flash est vide : réglages d\'usine.</td></tr>'; $("fileView").innerHTML = ""; return; }
+  $("files").innerHTML = '<tr><th>Fichier</th><th style="text-align:right">Octets</th><th></th></tr>' + paths.map(p => "<tr><td>" + esc(p) + '</td><td class="n">' + (DEVICE.fileSize ? DEVICE.fileSize(p) : new Blob([SIM.flash.get(p)]).size) + '</td><td style="text-align:right"><button type="button" data-view="' + esc(p) + '">Voir</button></td></tr>').join("");
+  if (viewing && SIM.flash.has(viewing)) renderFileView(viewing); else $("fileView").innerHTML = "";
+}
+function renderFileView(p) {
+  viewing = p;
+  if (DEVICE.fileView) { const h = DEVICE.fileView(p); if (h) { $("fileView").innerHTML = '<div class="fileview" style="white-space:normal">' + h + "</div>"; return; } }
+  const c = SIM.flash.get(p);
+  const lines = c.replace(/\r?\n$/, "").split(/\r?\n/);
+  const roles = DEVICE.fileRoles ? DEVICE.fileRoles(p, lines) : [];
+  $("fileView").innerHTML = '<div class="fileview"><div class="why">' + esc(p) + (DEVICE.fileNote ? " — " + esc(DEVICE.fileNote(p)) : "") + "</div><ol>" + lines.map((l, i) => "<li>" + esc(l) + (roles[i] ? '  <span class="role">← ' + esc(roles[i]) + "</span>" : "") + "</li>").join("") + "</ol></div>";
+}
+function renderAll() {
+  if (DEVICE.render) DEVICE.render();
+  renderFiles();
+  $("fromLine").textContent = SIM.online() ? "Depuis l'ordinateur de régie " + SIM.pcIP() + " vers " + SIM.ip() + " (comme Protokol ou Pure Data)." : "L'appareil n'est pas joignable : les messages seront perdus.";
+  $("powerOff").textContent = SIM.power ? "Éteindre" : "Allumer";
+  $("housing").classList.toggle("off", !SIM.power);
+}
+
+/* =====================================================================
+   Événements communs
+   ===================================================================== */
+function sendFromComputer(text) {
+  const m = parseOSC(text.trim());
+  if (!m) { const el = $("oscInput"); el.style.borderColor = "var(--err)"; setTimeout(() => { el.style.borderColor = ""; }, 1200); return false; }
+  const port = $("oscPort") ? +$("oscPort").value : 8888;
+  SIM.receive(m.address, m.args, SIM.pcIP(), port, SIM.ip());
+  return true;
+}
+function initCommon() {
+  $("reboot").onclick = () => SIM.reboot(900);
+  $("powerOff").onclick = () => { if (SIM.power) SIM.powerOff(); else SIM.boot(); };
+  $("navBack").onclick = () => web.back();
+  $("navReload").onclick = () => web.render();
+  const screen = document.querySelector(".screen");
+  const mh = document.createElement("div"); mh.id = "modalHost"; mh.hidden = true; screen.appendChild(mh);
+  screen.addEventListener("click", e => {
+    const d = e.target.closest("[data-dlg]");
+    if (d) {
+      const cur = web.dlg[0];
+      if (d.dataset.dlg === "copy") { try { navigator.clipboard.writeText(cur.pre).catch(() => {}); } catch (x) {} return; }
+      const inp = $("dlgInput"); const pv = inp ? inp.value : null;
+      web.dlg.shift(); web.renderDlg();
+      if (cur && cur.kind === "prompt" && cur.done) { cur.done(d.dataset.dlg === "ok" ? pv : null); return; }
+      if (cur && cur.kind === "confirm") { if (d.dataset.dlg === "ok") { if (cur.ok) cur.ok(); } else if (cur.cancel) cur.cancel(); }
+      return;
+    }
+    const t = e.target.closest("[data-go],[data-act],[data-sys],[data-ssid]");
+    if (!t) return;
+    if (t.dataset.go) { e.preventDefault(); web.go(t.dataset.go); }
+    else if (t.dataset.sys === "portalSave") { const s = $("wmS").value.trim() || "Régie"; SIM.wifiCreds = { ssid: s }; SIM.save(); web.text("Credentials Saved. Trying to connect ESP to network. If it fails reconnect to AP to try again"); SIM.reboot(1500); }
+    else if (t.dataset.sys === "portalExit") web.text("Exiting");
+    else if (t.dataset.ssid) $("wmS").value = t.dataset.ssid;
+    else if (t.dataset.act && DEVICE.acts[t.dataset.act]) { DEVICE.acts[t.dataset.act](t, e); }
+  });
+  screen.addEventListener("change", e => { if (DEVICE.onChange) DEVICE.onChange(e); });
+  screen.addEventListener("input", e => { if (DEVICE.onInput) DEVICE.onInput(e); });
+  screen.addEventListener("submit", e => { e.preventDefault(); if (DEVICE.onSubmit) DEVICE.onSubmit(e); });
+  $("sendForm").addEventListener("submit", e => { e.preventDefault(); if (sendFromComputer($("oscInput").value)) $("oscInput").select(); });
+  $("chips").innerHTML = DEVICE.chips.map(c => '<button type="button" data-osc="' + esc(c) + '">' + esc(c) + "</button>").join("");
+  $("chips").addEventListener("click", e => { const b = e.target.closest("[data-osc]"); if (b) { $("oscInput").value = b.dataset.osc; sendFromComputer(b.dataset.osc); } });
+  $("legend").addEventListener("change", e => { const k = e.target.dataset.flux; if (k) { DEVICE.flux[k].on = e.target.checked; renderLog(); } });
+  $("clearLog").onclick = () => { SIM.rows.length = 0; renderLog(); };
+  $("clearSerial").onclick = () => { SIM.serialLines.length = 0; renderSerial(); };
+  $("files").addEventListener("click", e => { const b = e.target.closest("[data-view]"); if (b) renderFileView(b.dataset.view); });
+  $("wipeFlash").onclick = () => { SIM.flash = new Map(); SIM.wifiCreds = DEVICE.noWifiManager ? null : { ssid: "Régie" }; SIM.extra = {}; viewing = null; SIM.save(); if (DEVICE.onWipe) DEVICE.onWipe(); SIM.reboot(600); };
+  document.querySelectorAll(".tabs [data-tab]").forEach(b => b.addEventListener("click", () => {
+    document.querySelectorAll(".tabs [data-tab]").forEach(x => x.setAttribute("aria-selected", x === b ? "true" : "false"));
+    document.querySelectorAll("[data-panel]").forEach(p => { p.hidden = p.dataset.panel !== b.dataset.tab; });
+    if (b.dataset.tab === "ser") renderSerial();
+  }));
+  SIM.load();
+  renderLegend();
+  if (DEVICE.init) DEVICE.init();
+  SIM.boot();
+}
+
+const PAGE_ROOT = "\n<!doctype html><html lang=\"fr\"><head>\n<meta charset=\"utf-8\"/><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"/>\n<title>EOS Active Wheels<\/title>\n<style>\n  body{\n    font-family:system-ui,Arial,sans-serif;\n    margin:16px;\n    background:#111;\n    color:#eee;\n    padding-top:70px;     /* topbar */\n    padding-bottom:220px;  /* cmdbar + navigation + 2 rang\u00e9es de boutons rapides */\n  }\n  .card{background:#1a1a1a;border:1px solid #333;border-radius:12px;padding:12px;margin-bottom:12px;}\n\n  /* Barre titre fixe en haut */\n  #topbar{\n    position:fixed;left:0;right:0;top:0;z-index:10000;\n    background:#0f0f0f;border-bottom:1px solid #333;\n    padding:10px 12px;font-size:16px;color:#eee;font-weight:600;\n    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;\n  }\n  /* Barre commandes fixe en bas : rang\u00e9e navigation + 11 boutons + ligne de commande */\n  #cmdbottom{\n    position:fixed;left:0;right:0;bottom:0;z-index:9999;\n    background:#0f0f0f;border-top:1px solid #333;\n  }\n  #cmdNavBar{\n    display:grid;\n    grid-template-columns:repeat(8, minmax(0,1fr));\n    gap:6px;\n    padding:8px 12px;\n  }\n  #cmdKeyBar{\n    display:grid;\n    grid-template-columns:repeat(24, minmax(0,1fr));\n    gap:6px;\n    padding:0 12px 8px 12px;\n  }\n  #cmdKeyBar .cmdkey{\n    grid-column:span 3;\n  }\n  #cmdKeyBar .cmdkey:nth-child(9){\n    grid-column:8 / span 3;\n  }\n  .cmdnavkey,\n  .cmdkey{\n    min-width:0;\n    padding:9px 4px;\n    border-radius:10px;\n    border:1px solid #444;\n    background:#181818;\n    color:#eee;\n    cursor:pointer;\n    user-select:none;\n    touch-action:manipulation;\n    text-align:center;\n    font-size:13px;\n    overflow:hidden;\n    text-overflow:ellipsis;\n    white-space:nowrap;\n  }\n  .cmdnavkey:active,\n  .cmdkey:active,\n  .cmdkey.rx{\n    background:#3b5f2a;\n    border-color:#8bd05a;\n    box-shadow:0 0 10px rgba(139,208,90,.55);\n  }\n  .cmdkey.learn{\n    background:#6b1717 !important;\n    border-color:#ff6b6b !important;\n    box-shadow:0 0 12px rgba(255,80,80,.65) !important;\n  }\n  #cmdbar{\n    border-top:1px solid #222;\n    padding:10px 12px;font-size:16px;color:#eee;\n    font-variant-numeric: tabular-nums;\n    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;\n    min-height:20px;\n  }\n\n  /* --- Tabs bar --- */\n  #tabsbar{\n    position:fixed;left:0;right:0;top:70px;z-index:9998;\n    background:#0f0f0f;border-bottom:1px solid #333;\n    padding:8px 12px;display:flex;gap:8px;align-items:center;\n    overflow:auto;-webkit-overflow-scrolling:touch;\n  }\n  .tabbtn,\n  .tablink{\n    box-sizing:border-box;\n    min-height:34px;\n    padding:8px 12px;\n    border-radius:999px;\n    border:1px solid #444;\n    background:#111;\n    color:#ddd;\n    cursor:pointer;\n    user-select:none;\n    white-space:nowrap;\n    font:inherit;\n    font-size:13px;\n    line-height:16px;\n    display:inline-flex;\n    align-items:center;\n    justify-content:center;\n    text-decoration:none;\n  }\n  .tabbtn.active{background:#2a2a2a;border-color:#666;color:#fff;}\n  .tablink:hover{background:#2a2a2a;}\n\n  /* zone sous barres fixes */\n  #main{ margin-top:54px; padding-bottom:132px; }\n\n  /* grille 2 colonnes (desktop/tablette), 1 colonne (mobile) */\n  .twocol{ display:grid; grid-template-columns: 1fr 1fr; gap:12px; align-items:start; }\n  @media (max-width: 820px){ .twocol{ grid-template-columns: 1fr; } }\n\n  .tabpanel{display:block;}\n  .tabpanel[hidden]{display:none !important;}\n\n  h2{margin:0 0 8px 0;font-size:18px;}\n  table{width:100%;border-collapse:collapse;}\n  th,td{padding:8px;border-bottom:1px solid #2a2a2a;font-size:14px;vertical-align:middle;}\n  th{text-align:left;color:#bbb;}\n  button{padding:7px 10px;border-radius:10px;border:1px solid #444;background:#222;color:#eee;cursor:pointer;}\n  button:hover{background:#2a2a2a;}\n  .muted{color:#aaa;font-size:13px;}\n  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;}\n  .pill{display:inline-block;padding:2px 8px;border:1px solid #333;border-radius:999px;color:#bbb;font-size:12px;}\n  .val{font-variant-numeric: tabular-nums;}\n  code{background:#0f0f0f;border:1px solid #333;border-radius:8px;padding:2px 6px;}\n  .filters button{border-radius:999px;}\n  .filters button.active{background:#2a2a2a;border-color:#666;}\n  select{padding:7px 10px;border-radius:10px;border:1px solid #444;background:#0f0f0f;color:#eee;}\n\n  /* Softkeys */\n  .skgrid{display:grid;grid-template-columns:repeat(4, minmax(0,1fr));gap:8px;}\n  .sk{\n    border:1px solid #444;border-radius:12px;background:#111;color:#eee;\n    padding:10px;cursor:pointer;user-select:none;touch-action:manipulation;\n    min-height:54px;display:flex;flex-direction:column;justify-content:center;\n    align-items:center;text-align:center;\n  }\n  .sk:active{background:#222;}\n  .sknum{font-size:11px;color:#999;margin-top:6px;}\n  .sklabel{font-size:13px;line-height:1.1;word-break:break-word;}\n  .sk.empty .sklabel{color:#666;font-style:italic;}\n\n  /* Keyboard groups */\n  .kbdgroups{display:flex;flex-direction:column;gap:10px;}\n  .kg{border:1px solid #333;scroll-margin-top: 140px;border-radius:12px;background:#141414;overflow:hidden;}\n  .kghead{\n    padding:10px 12px;cursor:pointer;user-select:none;\n    display:flex;align-items:center;justify-content:space-between;\n    font-size:15px;color:#ddd;background:#141414;\n  }\n  .kghead::after{content:\"\u25b8\";opacity:.8}\n  .kg._open .kghead::after{content:\"\u25be\"}\n\n  .kgbody{max-height:0;overflow:hidden;transition:max-height .25s ease;}\n  .kggrid{\n    display:grid;\n    grid-template-columns: repeat(4, minmax(0, 1fr));\n    gap:8px;padding:10px 12px 12px;align-items:stretch;\n  }\n\n  .macrotools{padding:0 12px 12px;display:flex;gap:8px;flex-wrap:wrap;}\n  .macroreset{font-size:12px;padding:7px 10px;}\n  .k.macrobtn .klabel{font-size:13px;font-variant-numeric:tabular-nums;}\n  .k.macrobtn.configuring{\n    background:#6b1717 !important;\n    border-color:#ff6b6b !important;\n    box-shadow:0 0 12px rgba(255,80,80,.65) !important;\n  }\n\n  .k{\n    box-sizing:border-box;width:100%;min-width:0;\n    padding:10px 10px;border-radius:12px;border:1px solid #444;\n    background:#111;color:#eee;cursor:pointer;user-select:none;text-align:center;\n    touch-action:manipulation;display:flex;flex-direction:column;\n    justify-content:center;align-items:center;gap:4px;\n  }\n  .k:active{background:#222;}\n  .klabel{font-size:13px; line-height:1.1; pointer-events:none;}\n  .k.wide{ grid-column: span 2; }\n  .k.xwide{ grid-column: span 3; }\n\n  .stepcell{display:grid;grid-template-columns:1fr 1fr;gap:10px;}\n  .stepbtn{width:100%;padding:14px 0;font-size:22px;}\n  \n  /* numberbox drag*/\n  .nb{\n    border:1px solid #444;border-radius:12px;background:#111;color:#eee;\n    padding:10px; display:flex; flex-direction:column; gap:8px;\n    min-height:78px;\n  }\n  .nbname{font-size:13px;color:#ddd;word-break:break-word;min-height:16px}\n  .nbrow{\n    display:flex;\n    flex-direction:column;\n    gap:4px;\n    align-items:stretch;\n  }\n  .nbval{\n    width:100%;\n    max-width:100%;\n    box-sizing:border-box;\n    padding:10px;border-radius:10px;border:1px solid #444;\n    background:#0f0f0f;color:#eee;font-size:18px;\n    font-variant-numeric: tabular-nums;\n    touch-action:none; user-select:none; cursor:ns-resize;\n  }\n  .nbrange{text-align:center;font-size:10px;color:#888}  \n   html.noscroll, body.noscroll{overflow:hidden; overscroll-behavior:none;\n   }\n  .wheelvalue{\n  width:100%;\n  box-sizing:border-box;\n  padding:10px;\n  border-radius:10px;\n  border:1px solid #444;\n  background:#0f0f0f;\n  color:#eee;\n  font-size:18px;\n  text-align:center;\n  font-variant-numeric:tabular-nums;\n  touch-action:none;\n  user-select:none;\n  cursor:ns-resize;\n  }\n<\/style><\/head><body>\n\n<div id=\"topbar\">\n  <div class=\"toprow\">\n    <div><span class=\"pill\">ESP<\/span> <span class=\"muted\" id=\"apinfo\"><\/span>\n    <span class=\"pill\">EOS<\/span> <span class=\"muted\" id=\"conn\">en attente\u2026<\/span><\/div>\n  <\/div>\n  <div class=\"tbitem tbchan\">\n    <span class=\"pill\">Channel<\/span>\n    <span id=\"activeChan\" class=\"chanval\"><\/span>\n  <\/div>\n<\/div>\n\n<div id=\"tabsbar\">\n  <button class=\"tabbtn active\" data-tab=\"keyboard\">Keyboard<\/button>\n  <button class=\"tabbtn\" data-tab=\"wheels\">Wheels<\/button>\n  <button class=\"tabbtn\" data-tab=\"faders\">Faders<\/button>\n  <a class=\"tablink\" href=\"/setup\">Setup<\/a>\n  <!-- futur: <button class=\"tabbtn\" data-tab=\"autre\">Autre<\/button> -->\n<\/div>\n\n<div id=\"main\" class=\"twocol\">\n  <div class=\"card tabpanel\" id=\"tab-keyboard\">\n    <h2 style=\"cursor:default\">Keyboard<\/h2>\n    <div id=\"kbdGroups\"><\/div>\n  <\/div>\n\n  <div class=\"card tabpanel\" id=\"tab-wheels\">\n    <h2 style=\"cursor:default\">Wheels<\/h2>\n\n    <div class=\"row\" style=\"margin:8px 0 12px 0;flex-wrap:wrap;gap:12px\">\n      <div class=\"row\">\n        <span class=\"muted\">Step :<\/span>\n        <select id=\"stepSelect\"><\/select>\n      <\/div>\n      <div class=\"filters row\">\n        <span class=\"muted\">Filter :<\/span>\n        <button id=\"f_all\" class=\"active\" data-g=\"0\">Tous<\/button>\n        <button id=\"f_1\" data-g=\"1\">Intens<\/button>\n        <button id=\"f_2\" data-g=\"2\">Form<\/button>\n        <button id=\"f_3\" data-g=\"3\">Color<\/button>\n        <button id=\"f_4\" data-g=\"4\">Beam<\/button>\n        <button id=\"f_5\" data-g=\"5\">Other<\/button>\n      <\/div>\n    <\/div>\n\n    <table>\n      <thead>\n        <tr>\n          <th>Nom<\/th>\n          <th style=\"width:110px\">Valeur<\/th>\n          <th style=\"width:90px\">Step<\/th>\n        <\/tr>\n      <\/thead>\n      <tbody id=\"tbody\"><\/tbody>\n    <\/table>\n  <\/div>\n  \n  <div class=\"card tabpanel\" id=\"tab-faders\" hidden>\n    <h2 style=\"cursor:default\">Faders<\/h2>\n  \n    <div class=\"row\" style=\"margin:8px 0 12px 0;gap:12px\">\n      <button id=\"fpagePrev\">\u25c0 Page<\/button>\n      <span class=\"pill\">Bank 1<\/span>\n      <span class=\"pill\">Page <span id=\"fpageIdx\">1<\/span><\/span>\n      <button id=\"fpageNext\">Page \u25b6<\/button>\n    <\/div>\n  \n    <div id=\"fadersGrid\" class=\"skgrid\"><\/div>\n    <div class=\"muted\" style=\"margin-top:10px\">\n      Astuce : drag vertical sur la value pour ajuster.\n    <\/div>\n  <\/div>\n  \n<\/div>\n\n<div id=\"cmdbottom\">\n  <div id=\"cmdNavBar\"><\/div>\n  <div id=\"cmdKeyBar\"><\/div>\n  <div id=\"cmdbar\"><\/div>\n<\/div>\n\n<script>\nconst apInfoEl=document.getElementById('apinfo');\nconst connEl=document.getElementById('conn');\nconst activeChanEl=document.getElementById('activeChan');\nconst tbody=document.getElementById('tbody');\nconst stepSelect=document.getElementById('stepSelect');\nconst eosCmdEl=document.getElementById('cmdbar');\nconst cmdNavBarEl=document.getElementById('cmdNavBar');\nconst cmdKeyBarEl=document.getElementById('cmdKeyBar');\nconst kbdGroupsEl = document.getElementById('kbdGroups');\nconst fadersGrid = document.getElementById('fadersGrid');\nconst fpageIdxEl = document.getElementById('fpageIdx');\nconst fpagePrev = document.getElementById('fpagePrev');\nconst fpageNext = document.getElementById('fpageNext');\n\nlet faderPageIndex = 1; // local only, EOS ne renvoie pas\nlet softkeysEl = null;\nlet macroFireEl = null;\nlet filterGroup = 0;\nlet lastFs8WheelFilterSeq = null;\nlet lastFs8UiTabSeq = null;\nlet editingStep = false;\nlet lastFs8FaderPageSeq = -1;\nlet lastCmdBarKeySeq = -1;\nlet cmdBarFeedbackTimer = null;\nlet cmdBarLocalPressIndex = 0;\nlet cmdBarLocalPressUntil = 0;\nlet lastFaders = [];\n\nconst panels = {\n  keyboard: document.getElementById('tab-keyboard'),\n  wheels: document.getElementById('tab-wheels'),\n  faders: document.getElementById('tab-faders'),\n};\n\n\nconst CMD_NAV_KEYS = [\n  {label:'BLIND', key:'Blind'},\n  {label:'LIVE',  key:'Live'},\n  {label:'Shift', key:'Shift'},\n  {label:'ESC',   key:'Escape'},\n  {label:'Last',  key:'Last'},\n  {label:'Next',  key:'Next'},\n  {label:'Clear', key:'Clear_Cmd'},\n  {label:'Enter', key:'Enter'},\n];\n\nlet CMD_BAR_KEYS = [\n  {label:'/key/1', key:'cmdbar_1'},\n  {label:'/key/2', key:'cmdbar_2'},\n  {label:'/key/3', key:'cmdbar_3'},\n  {label:'/key/4', key:'cmdbar_4'},\n  {label:'/key/5', key:'cmdbar_5'},\n  {label:'/key/6', key:'cmdbar_6'},\n  {label:'/key/7', key:'cmdbar_7'},\n  {label:'/key/8', key:'cmdbar_8'},\n  {label:'/key/9', key:'cmdbar_9'},\n  {label:'/key/10', key:'cmdbar_10'},\n  {label:'/key/11', key:'cmdbar_11'},\n];\nlet cmdLearnIndex = 0;\nlet cmdLearnTimer = null;\nlet cmdLongPressDone = false;\n\nlet MACRO_FIRE_KEYS = Array.from({length:20}, (_,i)=>({n:i+1}));\nlet macroConfigTimer = null;\nlet macroConfigDone = false;\n\nconst KEYBOARD_GROUPS = [\n  { title: \"Softkeys\", custom: \"softkeys\" },\n  { title: \"macro/fire\", custom: \"macrofire\" },\n\n  {\n    title: \"Modes / Navigation\",\n    rows: [\n      [ {label:'LIVE',  key:'Live'},  {label:'BLIND', key:'Blind'}, {label:'GO', key:'go_0'}, {label:'STOP', key:'stop'} ],\n      [ {label:'SETUP', key:'Setup'}, {label:'DMX Patch', key:'Open_DMX_Patch'}, {label:'Patch Mode', key:'Patch_Mode'}, {label:'Open Setup', key:'Open_Setup'} ],\n      [ {label:'ESC', key:'Escape'}, {label:'EXIT', key:'Exit'}, {label:'BACK', key:'Back'}, {label:'TAB', key:'Tab'} ],\n    ]\n  },\n\n  {\n    title: \"Cmd block (Part / Record / Shift / Time)\",\n    cols: [\n      [\n        {label:'Part',   key:'Part'},\n        {label:'Record', key:'Record'},\n        {label:'Update', key:'Update'},\n        {label:'Cue',    key:'Cue'},\n        {label:'Sub',    key:'Sub'},\n        {label:'Group',  key:'Group'},\n        {label:'Preset', key:'Preset'},\n      ],\n      [\n        {label:'Shift',  key:'Shift'},\n        {label:'Time',   key:'Display_Timing'},\n        {label:'Delay',  key:'Delay'},\n        {label:'Mark',   key:'Mark'},\n        {label:'Park',   key:'Park'},\n        {label:'Label',  key:'Label'},\n        {label:'Undo',   key:'Undo'},\n      ],\n      [\n        {label:'Query',  key:'Query'},\n        {label:'Copy To',   key:'Copy_To'},\n        {label:'Recall From', key:'Recall_From'},\n        {label:'Delete', key:'Delete'},\n        {label:'Record Only', key:'Record_Only'},\n        {label:'Cue Only', key:'CueOnly'},\n      ],\n      []\n    ]\n  },\n\n  {\n    title: \"Numeric\",\n    rows: [\n      [ { label:'+', key:'+' }, { label:'Thru', key:'Thru' }, { label:'-', key:'-' }, { label:'/', key:'\\\\'} ],\n      [ { label:'7', key:'7' }, { label:'8', key:'8' }, { label:'9', key:'9' }, { label:'At', key:'@'} ],\n      [ { label:'4', key:'4' }, { label:'5', key:'5' }, { label:'6', key:'6' }, { label:'Full', key:'Full'} ],\n      [ { label:'1', key:'1' }, { label:'2', key:'2' }, { label:'3', key:'3' }, { label:'Out', key:'Out'} ],\n      [ { label:'Clear', key:'Clear_Cmd' }, { label:'0', key:'0' }, { label:'.', key:'.' }, { label:'Sneak', key:'Sneak'} ],\n      [ { label:'Enter', key:'Enter', wide:true }, { label:'Shift', key:'Shift' }, { label:'Home', key:'Home'} ],\n    ]\n  },\n\n  {\n    title: \"Entry (/ / Sneak / At / Enter)\",\n    cols: [\n      [\n        {label:'/', key:'\\\\'},\n        {label:'At', key:'@'},\n        {label:'Full', key:'Full'},\n        {label:'Out', key:'Out'},\n      ],\n      [\n        {label:'Sneak', key:'Sneak'},\n        {label:'Home', key:'Home'},\n        {label:'Macro', key:'macro'},\n        {label:'Highlight', key:'highlight'},\n      ],\n      [\n        {label:'Enter', key:'Enter', wide:true},\n        {label:'Rem Dim', key:'Rem_Dim', wide:true},\n      ],\n      []\n    ]\n  },\n\n  {\n    title: \"Select + Fader utilities\",\n    cols: [\n      [\n        {label:'Select Last',   key:'Select_Last'},\n        {label:'Select Manual', key:'Select_Manual'},\n        {label:'Select Active', key:'Select_Active'},\n        {label:'Select',        key:'Select'},\n      ],\n      [ \n        {label:'Last', key:'Last'},\n        {label:'Next', key:'Next'},\n        {label:'Release', key:'Fader_Release'},\n        {label:'Load',    key:'Load'},\n      ],\n      [\n        {label:'Freeze',  key:'Fader_Freeze'},\n        {label:'Assert',  key:'Fader_Assert'},\n        {label:'Off',     key:'Fader_Off'},\n        {label:'Spread',  key:'Spread'},\n      ],\n      [\n        {label:'Page Left', key:'Page_Left'},\n        {label:'Page Right', key:'Page_Right'},\n        {label:'Page Up', key:'Page_Up'},\n        {label:'Page Down', key:'Page_Down'},\n      ],\n      [\n        {label:'Timing Disable', key:'Timing_Disable'},\n        {label:'Tab',    key:'Tab'},\n        {label:'Escape', key:'Escape', wide:true},\n      ],\n      []\n    ]\n  },\n];\n\n// =====================\n// File d'envoi vers l'ESP\n// =====================\n// Tout ce qui part vers EOS (touches, softkeys, raccourcis, macros, wheels, faders) passe\n// par cette file : chaque requ\u00eate attend la fin de la pr\u00e9c\u00e9dente. L'ordre est garanti\n// (l'appui arrive toujours avant le rel\u00e2chement) et un glisser rapide n'ouvre pas des\n// dizaines de connexions \u00e0 la fois (l'ESP8266 n'en accepte que quelques-unes).\nlet sendChain = Promise.resolve();\n\nfunction queueSend(url){\n  const run = async ()=>{\n    const ctrl = new AbortController();\n    const t = setTimeout(()=>ctrl.abort(), 2000);\n    try{\n      const r = await fetch(url, {cache:'no-store', signal: ctrl.signal});\n      return r.ok;\n    }catch(e){\n      return false;\n    }finally{\n      clearTimeout(t);\n    }\n  };\n  const p = sendChain.then(run, run);\n  sendChain = p.catch(()=>{});\n  return p;\n}\n\n// Touches actuellement tenues (bouton -> fonction de rel\u00e2chement).\n// Si la page passe en arri\u00e8re-plan (onglet masqu\u00e9, \u00e9cran verrouill\u00e9) pendant qu'une touche\n// est tenue, le navigateur n'enverra jamais le rel\u00e2chement : on l'envoie nous-m\u00eames,\n// sinon la touche (ex. Shift) resterait enfonc\u00e9e c\u00f4t\u00e9 EOS.\nconst heldReleases = new Map();\n\nfunction releaseAllHeld(){\n  const fns = Array.from(heldReleases.values());\n  heldReleases.clear();\n  fns.forEach(fn=>fn());\n}\ndocument.addEventListener('visibilitychange', ()=>{ if(document.hidden) releaseAllHeld(); });\nwindow.addEventListener('pagehide', releaseAllHeld);\n\nasync function sendKey(name, v){\n  const ok = await queueSend(`/key?name=${encodeURIComponent(name)}&v=${encodeURIComponent(v)}`);\n  if(!ok) showSendError();\n  return ok;\n}\n\nfunction setLearnIndex(index){\n  cmdLearnIndex = index || 0;\n  cmdKeyBarEl.querySelectorAll('.cmdkey').forEach(btn=>{\n    btn.classList.toggle('learn', Number(btn.dataset.idx) === cmdLearnIndex);\n  });\n}\n\nasync function sendCmdBarKey(index, v){\n  // Quand le clic vient de la souris sur un bouton B, on garde seulement\n  // le retour visuel local (:active). Le flash RX de /state sera ignor\u00e9\n  // pour \u00e9viter l'effet de double clignotement.\n  if(Number(v) === 1){\n    cmdBarLocalPressIndex = Number(index);\n    cmdBarLocalPressUntil = Date.now() + 700;\n  }\n  const ok = await queueSend(`/cmdbar/key?i=${encodeURIComponent(index)}&v=${encodeURIComponent(v)}`);\n  if(!ok) showSendError();\n}\n\nasync function saveCmdBarAssign(index, def){\n  try{\n    const r = await fetch(`/cmdbar/assign?i=${encodeURIComponent(index)}&label=${encodeURIComponent(def.label)}&key=${encodeURIComponent(def.key)}`);\n    if(r.ok){\n      CMD_BAR_KEYS[index-1] = {label:def.label, key:def.key};\n      renderCmdBarKeys();\n    }\n  }catch(e){}\n}\n\nasync function resetCmdBarAssign(index){\n  const def = {label:`/key/${index}`, key:`cmdbar_${index}`};\n  await saveCmdBarAssign(index, def);\n}\n\n\nfunction macroFireNumber(index){\n  const n = Number(MACRO_FIRE_KEYS[index-1]?.n || index);\n  return Number.isFinite(n) && n > 0 ? Math.round(n) : index;\n}\n\nfunction macroFireLabel(index){\n  return `MFire ${macroFireNumber(index)}`;\n}\n\nfunction macroFireAction(index){\n  return `macrobtn:${index}`;\n}\n\nfunction macroButtonIndexFromAction(action){\n  const m = String(action || '').match(/^macrobtn:(\\d+)$/);\n  if(!m) return 0;\n  const idx = Number(m[1]);\n  return Number.isFinite(idx) && idx >= 1 && idx <= 20 ? Math.round(idx) : 0;\n}\n\nfunction cmdBarDisplayLabel(savedLabel, action, fallbackIndex){\n  const macroIndex = macroButtonIndexFromAction(action);\n  if(macroIndex) return macroFireLabel(macroIndex);\n  return String(savedLabel || (`/key/${fallbackIndex}`));\n}\n\nfunction refreshCmdBarMacroLabels(){\n  let changed = false;\n  CMD_BAR_KEYS.forEach((def, idx)=>{\n    const macroIndex = macroButtonIndexFromAction(def?.key);\n    if(!macroIndex) return;\n    const label = macroFireLabel(macroIndex);\n    if(def.label !== label){\n      CMD_BAR_KEYS[idx] = {label, key:def.key};\n      changed = true;\n    }\n  });\n  if(changed) renderCmdBarKeys();\n}\n\nasync function sendMacroFire(index){\n  const ok = await queueSend(`/macro/fire?i=${encodeURIComponent(index)}`);\n  if(!ok) showSendError();\n}\n\nasync function saveMacroFireAssign(index, macroNumber){\n  const n = Math.max(1, Math.min(65535, Math.round(Number(macroNumber)||index)));\n  try{\n    const r = await fetch(`/macro/assign?i=${encodeURIComponent(index)}&n=${encodeURIComponent(n)}`);\n    if(r.ok){\n      MACRO_FIRE_KEYS[index-1] = {n};\n      updateMacroFireButtons();\n      refreshCmdBarMacroLabels();\n    }else{\n      alert('Macro assign failed: ' + await r.text());\n    }\n  }catch(e){}\n}\n\nasync function resetMacroFireAssign(index){\n  try{\n    const r = await fetch(`/macro/reset?i=${encodeURIComponent(index)}`);\n    if(r.ok){\n      MACRO_FIRE_KEYS[index-1] = {n:index};\n      updateMacroFireButtons();\n      refreshCmdBarMacroLabels();\n    }else{\n      alert('Macro reset failed: ' + await r.text());\n    }\n  }catch(e){}\n}\n\nasync function resetAllMacroFireAssigns(){\n  if(!(await simConfirm('R\u00e9initialiser les 20 boutons MFire de 1 \u00e0 20 ?'))) return;\n  try{\n    const r = await fetch('/macro/reset');\n    if(r.ok){\n      MACRO_FIRE_KEYS = Array.from({length:20}, (_,i)=>({n:i+1}));\n      updateMacroFireButtons();\n      refreshCmdBarMacroLabels();\n    }else{\n      alert('Macro reset failed: ' + await r.text());\n    }\n  }catch(e){}\n}\n\nfunction updateMacroFireButtons(){\n  if(!macroFireEl) return;\n  macroFireEl.querySelectorAll('.macrobtn').forEach(btn=>{\n    const index = Number(btn.dataset.idx || 0);\n    const n = macroFireNumber(index);\n    btn.querySelector('.klabel').textContent = macroFireLabel(index);\n    btn.title = `MFire ${n} \u2014 clic = /eos/macro/fire ${n}, appui long = choisir le num\u00e9ro, assignable sur /key/1-11`;\n  });\n}\n\nfunction makeMacroFireBtn(index){\n  const b = document.createElement('div');\n  b.className = 'k macrobtn';\n  b.dataset.idx = String(index);\n  b.innerHTML = `<div class=\"klabel\">${macroFireLabel(index)}<\/div>`;\n  b.title = `MFire ${macroFireNumber(index)} \u2014 clic = /eos/macro/fire, appui long = choisir le num\u00e9ro, assignable sur /key/1-11`;\n\n  let pointerActive = false;\n\n  const press = (e)=>{\n    e.preventDefault();\n\n    // Mode apprentissage des boutons /key/1..11 : un clic sur MFire affecte\n    // le raccourci s\u00e9lectionn\u00e9 \u00e0 l'action macrobtn:<index>.\n    if(cmdLearnIndex){\n      const targetIndex = cmdLearnIndex;\n      saveCmdBarAssign(targetIndex, {label:macroFireLabel(index), key:macroFireAction(index)});\n      setLearnIndex(0);\n      return;\n    }\n\n    pointerActive = true;\n    macroConfigDone = false;\n    if(macroConfigTimer) clearTimeout(macroConfigTimer);\n\n    macroConfigTimer = setTimeout(async ()=>{\n      macroConfigDone = true;\n      pointerActive = false;\n      b.classList.add('configuring');\n\n      const current = macroFireNumber(index);\n      const txt = await simPrompt(`Num\u00e9ro de macro pour ${macroFireLabel(index)} :\\n(vide = reset MFire ${index})`, String(current));\n      b.classList.remove('configuring');\n\n      if(txt === null) return;\n      const clean = String(txt).trim();\n      if(clean === ''){\n        resetMacroFireAssign(index);\n        return;\n      }\n      const n = Number(clean);\n      if(!Number.isFinite(n) || n < 1 || n > 65535){\n        alert('Num\u00e9ro MFire invalide');\n        return;\n      }\n      saveMacroFireAssign(index, n);\n    }, 650);\n  };\n\n  const release = (e)=>{\n    e.preventDefault();\n    if(macroConfigTimer){ clearTimeout(macroConfigTimer); macroConfigTimer = null; }\n    if(macroConfigDone){ macroConfigDone = false; return; }\n    if(!pointerActive) return;\n    pointerActive = false;\n    sendMacroFire(index);\n  };\n\n  b.addEventListener('pointerdown', press);\n  b.addEventListener('pointerup', release);\n  b.addEventListener('pointercancel', release);\n  b.addEventListener('pointerleave', release);\n  return b;\n}\n\nfunction renderMacroFireKeys(){\n  if(!macroFireEl) return;\n  macroFireEl.innerHTML = '';\n  for(let i=1;i<=20;i++) macroFireEl.appendChild(makeMacroFireBtn(i));\n  updateMacroFireButtons();\n}\n\nfunction makeCmdBarKeyBtn(def){\n  const b = document.createElement('div');\n  b.className = 'cmdkey';\n  const index = CMD_BAR_KEYS.indexOf(def) + 1;\n  b.dataset.idx = String(index);\n  b.textContent = def.label;\n  b.title = def.key + ' \u2014 appui long pour apprendre';\n\n  let pointerActive=false;\n  const press=(e)=>{\n    e.preventDefault();\n    pointerActive = true;\n    cmdLongPressDone = false;\n    if(cmdLearnIndex === index){\n      // Si on rappuie sur la m\u00eame B en mode learn sans affectation : reset de cette touche.\n      pointerActive = false;\n      resetCmdBarAssign(index);\n      setLearnIndex(0);\n      return;\n    }\n    if(cmdLearnTimer) clearTimeout(cmdLearnTimer);\n    cmdLearnTimer = setTimeout(()=>{\n      cmdLongPressDone = true;\n      pointerActive = false;\n      setLearnIndex(index);\n    }, 650);\n  };\n  const release=(e)=>{\n    e.preventDefault();\n    if(cmdLearnTimer){ clearTimeout(cmdLearnTimer); cmdLearnTimer=null; }\n    if(cmdLongPressDone){ cmdLongPressDone=false; return; }\n    if(!pointerActive) return;\n    pointerActive=false;\n    // Les B sont des raccourcis rapides : on envoie un appui court complet.\n    // Les deux passent par la file : le rel\u00e2chement part apr\u00e8s la r\u00e9ponse \u00e0 l'appui.\n    sendCmdBarKey(index,1);\n    sendCmdBarKey(index,0);\n  };\n\n  b.addEventListener('pointerdown', press);\n  b.addEventListener('pointerup', release);\n  b.addEventListener('pointercancel', release);\n  b.addEventListener('pointerleave', release);\n  return b;\n}\n\n\nfunction makeCmdNavKeyBtn(def){\n  const b = makeKeyBtn(def);\n  b.classList.add('cmdnavkey');\n  return b;\n}\n\nfunction renderCmdNavKeys(){\n  cmdNavBarEl.innerHTML = '';\n  CMD_NAV_KEYS.forEach(def => cmdNavBarEl.appendChild(makeCmdNavKeyBtn(def)));\n}\n\nfunction renderCmdBarKeys(){\n  cmdKeyBarEl.innerHTML = '';\n  CMD_BAR_KEYS.forEach(def => cmdKeyBarEl.appendChild(makeCmdBarKeyBtn(def)));\n}\n\nfunction flashCmdBarKey(index, value){\n  if(index < 1 || index > 11) return;\n  const b = cmdKeyBarEl.querySelector(`.cmdkey[data-idx=\"${index}\"]`);\n  if(!b) return;\n\n  b.classList.add('rx');\n  if(cmdBarFeedbackTimer) clearTimeout(cmdBarFeedbackTimer);\n\n  // Le serveur ne d\u00e9clenche le feedback que sur l'appui (/key/x 1),\n  // pas sur le rel\u00e2chement (/key/x 0), pour \u00e9viter un double clignotement.\n  cmdBarFeedbackTimer = setTimeout(()=>{ b.classList.remove('rx'); }, 220);\n}\n\nfunction makeKeyBtn(def){\n  const b = document.createElement('div');\n  b.className = 'k'\n    + (def.wide?' wide':'')\n    + (def.xwide?' xwide':'')\n    + (def.tiny?' tiny':'')\n    + (def.cls?(' '+def.cls):'');\n  b.innerHTML = `<div class=\"klabel\">${def.label}<\/div>`;\n\n  let isDown=false;\n  const press=(e)=>{\n    e.preventDefault();\n    if(cmdLearnIndex){\n      saveCmdBarAssign(cmdLearnIndex, {label:def.label, key:def.key});\n      setLearnIndex(0);\n      return;\n    }\n    if(isDown) return;\n    isDown=true;\n    heldReleases.set(b, ()=>{ if(!isDown) return; isDown=false; sendKey(def.key,0); });\n    sendKey(def.key,1);\n  };\n  const release=(e)=>{ e.preventDefault(); if(!isDown) return; isDown=false; heldReleases.delete(b); sendKey(def.key,0); };\n\n  b.addEventListener('pointerdown', press);\n  b.addEventListener('pointerup', release);\n  b.addEventListener('pointercancel', release);\n  b.addEventListener('pointerleave', release);\n  return b;\n}\n\nfunction makeSoftKeyBtn(index){\n  const b = document.createElement('div');\n  b.className = 'sk empty';\n  b.dataset.idx = String(index);\n  b.innerHTML = `<div class=\"sklabel\">(vide)<\/div><div class=\"sknum\">softkey_${index}<\/div>`;\n\n  let isDown=false;\n  const press=(e)=>{\n    e.preventDefault();\n    if(isDown) return;\n    isDown=true;\n    heldReleases.set(b, ()=>{ if(!isDown) return; isDown=false; sendKey(`softkey_${index}`,0); });\n    sendKey(`softkey_${index}`,1);\n  };\n  const release=(e)=>{ e.preventDefault(); if(!isDown) return; isDown=false; heldReleases.delete(b); sendKey(`softkey_${index}`,0); };\n\n  b.addEventListener('pointerdown', press);\n  b.addEventListener('pointerup', release);\n  b.addEventListener('pointercancel', release);\n  b.addEventListener('pointerleave', release);\n  return b;\n}\n\nfunction renderSoftKeys(){\n  if(!softkeysEl) return;\n  softkeysEl.innerHTML = '';\n  for(let i=1;i<=12;i++) softkeysEl.appendChild(makeSoftKeyBtn(i));\n}\n\nfunction updateSoftKeys(softkeysObj){\n  if(!softkeysEl) return;\n  for(let i=1;i<=12;i++){\n    const btn = softkeysEl.querySelector(`.sk[data-idx=\"${i}\"]`);\n    if(!btn) continue;\n    const label = (softkeysObj && softkeysObj[String(i)]) ? String(softkeysObj[String(i)]) : '';\n    const labEl = btn.querySelector('.sklabel');\n    if(label.trim()){\n      btn.classList.remove('empty');\n      labEl.textContent = label;\n    }else{\n      btn.classList.add('empty');\n      labEl.textContent = '(vide)';\n    }\n  }\n}\n\nfunction renderKeyboardGroups(){\n  kbdGroupsEl.innerHTML = '';\n  kbdGroupsEl.className = 'kbdgroups';\n\n  let openIdx = -1;\n\nfunction openGroup(i){\n  if(openIdx === i){\n    closeGroup(i);\n    openIdx = -1;\n    return;\n  }\n\n  if(openIdx !== -1) closeGroup(openIdx);\n\n  const g = kbdGroupsEl.querySelector(`[data-gi=\"${i}\"]`);\n  if(!g) return;\n\n  // Met le groupe ouvert tout en haut\n  if (kbdGroupsEl.firstElementChild !== g) {\n    kbdGroupsEl.prepend(g);\n  }\n\n  g.classList.add('_open');\n  const body = g.querySelector('.kgbody');\n\n  // Recalcul de hauteur apr\u00e8s d\u00e9placement\n  requestAnimationFrame(()=>{\n    if(body) body.style.maxHeight = body.scrollHeight + 'px';\n\n    // \ud83d\udc49 ICI le scroll\n    g.scrollIntoView({\n      block: 'start',\n      behavior: 'smooth'\n    });\n  });\n\n  openIdx = i;\n}\n\n\n    function closeGroup(i){\n      const g = kbdGroupsEl.querySelector(`[data-gi=\"${i}\"]`);\n      if(!g) return;\n      g.classList.remove('_open');\n      const body = g.querySelector('.kgbody');\n      if(body) body.style.maxHeight = '0px';\n    }\n\n  KEYBOARD_GROUPS.forEach((grp, i)=>{\n    const g = document.createElement('div');\n    g.className = 'kg';\n    g.dataset.gi = String(i);\n\n    const head = document.createElement('div');\n    head.className = 'kghead';\n    head.textContent = grp.title;\n\n    const body = document.createElement('div');\n    body.className = 'kgbody';\n\n    if(grp.custom === 'softkeys'){\n      const wrap = document.createElement('div');\n      wrap.className = 'skgrid';\n      wrap.id = 'softkeys';\n      body.appendChild(wrap);\n    }else if(grp.custom === 'macrofire'){\n      const wrap = document.createElement('div');\n      wrap.className = 'kggrid';\n      wrap.id = 'macroFireGrid';\n      body.appendChild(wrap);\n    }else{\n      const grid = document.createElement('div');\n      grid.className = 'kggrid';\n\n      if(grp.rows){\n        for(const row of grp.rows){\n          for(let c=0;c<4;c++){\n            const def = row[c] || null;\n            if(def) grid.appendChild(makeKeyBtn(def));\n            else grid.appendChild(document.createElement('div'));\n          }\n        }\n      }else{\n        for(let c=0;c<4;c++){\n          const items = (grp.cols && grp.cols[c]) ? grp.cols[c] : [];\n          for(const def of items) grid.appendChild(makeKeyBtn(def));\n        }\n      }\n      body.appendChild(grid);\n    }\n\n    g.appendChild(head);\n    g.appendChild(body);\n    kbdGroupsEl.appendChild(g);\n\n    body.style.maxHeight = '0px';\n    head.addEventListener('click', ()=>openGroup(i));\n  });\n\n  openGroup(0);\n}\n\nfunction esc(s){\n  return (s||'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');\n}\n\nfunction fillStepOptions(){\n  let html='';\n  for(let i=1;i<=50;i++) html += `<option value=\"${i}\">${i}<\/option>`;\n  stepSelect.innerHTML = html;\n}\nfunction setStepUI(v){\n  const clamped = Math.max(1, Math.min(50, Math.round(Number(v)||1)));\n  stepSelect.value = String(clamped);\n}\n\nstepSelect.addEventListener('pointerdown', ()=>{ editingStep = true; });\nstepSelect.addEventListener('focus', ()=>{ editingStep = true; });\nstepSelect.addEventListener('blur', ()=>{ editingStep = false; });\n\nstepSelect.addEventListener('change', async ()=>{\n  const v = Math.max(1, Math.min(50, Math.round(Number(stepSelect.value)||1)));\n  setStepUI(v);\n  const r = await fetch(`/step?value=${encodeURIComponent(v)}`);\n  if(!r.ok) alert('Step failed: ' + await r.text());\n  editingStep = false;\n});\n\nfunction setFilter(g){\n  filterGroup = g;\n  for(const id of ['f_all','f_1','f_2','f_3','f_4','f_5']){\n    document.getElementById(id).classList.remove('active');\n  }\n  document.getElementById(g===0?'f_all':('f_'+g)).classList.add('active');\n  \n  fetch('/fs8filter?group=' + encodeURIComponent(g)).catch(()=>{});\n  fetchState();\n\n  // Sur petit \u00e9cran, basculer sur l\u2019onglet Wheels pour voir le r\u00e9sultat\n  const wide = window.matchMedia('(min-width: 821px)').matches;\n  if(!wide){\n    document.querySelector('#tabsbar .tabbtn[data-tab=\"wheels\"]')?.click();\n  }\n}\n\ndocument.querySelectorAll('.filters button').forEach(b=>{\n  b.addEventListener('click', ()=>setFilter(Number(b.dataset.g)));\n});\n\n// Lignes de wheels : reconstruites seulement si la liste affich\u00e9e change (autre canal,\n// autre filtre, nouveaux noms). Sinon seules les valeurs sont mises \u00e0 jour, sur les \u00e9l\u00e9ments\n// existants : un glisser ou un appui sur \u2212 / + n'est plus interrompu par le rafra\u00eechissement.\nlet wheelListKey = null;\nconst wheelValueEls = new Map();   // index de wheel -> \u00e9l\u00e9ment de la valeur\nlet wheelDragIndex = 0;            // wheel en cours de glisser : sa valeur n'est pas r\u00e9\u00e9crite\n\nfunction render(wheels){\n  wheels.sort((a,b)=>a.i-b.i);\n  const visible = wheels.filter(w => filterGroup === 0 || Number(w.group) === filterGroup);\n  const key = filterGroup + '#' + visible.map(w => w.i + ':' + w.name).join('|');\n\n  // pas de reconstruction pendant un glisser : elle sera faite au rel\u00e2chement\n  if (key !== wheelListKey && !wheelDragIndex) {\n    wheelListKey = key;\n    wheelValueEls.clear();\n    tbody.innerHTML = visible.length ? '' : `<tr><td colspan=\"3\" class=\"muted\">Aucune wheel (ou filtre vide)<\/td><\/tr>`;\n\n    for (const w of visible) {\n      const tr = document.createElement('tr');\n\n      const tdName = document.createElement('td');\n      tdName.textContent = w.name;\n\n      const tdVal = document.createElement('td');\n      const val = document.createElement('div');\n      val.className = 'wheelvalue';\n      val.dataset.wheel = String(w.i);\n      tdVal.appendChild(val);\n\n      const tdStep = document.createElement('td');\n      tdStep.className = 'stepcell';\n      const minus = document.createElement('button');\n      minus.className = 'stepbtn';\n      minus.textContent = '\u2212';\n      minus.addEventListener('click', ()=>stepWheel(w.i, -1, currentWheelStep()));\n      const plus = document.createElement('button');\n      plus.className = 'stepbtn';\n      plus.textContent = '+';\n      plus.addEventListener('click', ()=>stepWheel(w.i, +1, currentWheelStep()));\n      tdStep.appendChild(minus);\n      tdStep.appendChild(plus);\n\n      tr.appendChild(tdName);\n      tr.appendChild(tdVal);\n      tr.appendChild(tdStep);\n      tbody.appendChild(tr);\n\n      makeWheelValueDraggable(val);\n      wheelValueEls.set(w.i, val);\n    }\n  }\n\n  for (const w of visible) {\n    if (w.i === wheelDragIndex) continue;\n    const el = wheelValueEls.get(w.i);\n    if (!el) continue;\n    const txt = Number(w.value).toFixed(3);\n    if (el.textContent !== txt) el.textContent = txt;\n  }\n}\n\nasync function stepWheel(i,sign,step){\n  // pas d'alert() ici : pendant un glisser, une alerte par pas bloquerait l'interface\n  const ok = await queueSend(`/wheel?i=${encodeURIComponent(i)}&sign=${encodeURIComponent(sign)}&step=${encodeURIComponent(step||'')}`);\n  if(!ok) showSendError();\n}\n\n// Pas de wheel choisi dans le menu Step, lu au moment du clic\nfunction currentWheelStep(){\n  return Math.max(1, Math.min(50, Math.round(Number(stepSelect.value)||1)));\n}\n\nfunction showSendError(){\n  connEl.textContent = 'EOS non connect\u00e9 : envoi impossible';\n}\n\nfunction setupTabs(){\n  const btns = Array.from(document.querySelectorAll('#tabsbar .tabbtn'));\n\n  function setActive(name){\n    btns.forEach(b => b.classList.toggle('active', b.dataset.tab === name));\n    // Bloque le scroll quand l'onglet Faders est actif (drag vertical)\n    document.documentElement.classList.toggle('noscroll', name === 'faders');\n    document.body.classList.toggle('noscroll', name === 'faders');\n    if (name === 'faders') {\n      fetch('/fs8mode?mode=faders').catch(()=>{});\n    }\n    \n    if (name === 'wheels') {\n      fetch('/fs8mode?mode=wheels').catch(()=>{});\n    }\n\n    const wide = window.matchMedia('(min-width: 821px)').matches;\n\n    // Desktop/tablette large : on garde le confort \"2 panneaux\" (Keyboard + Wheels)\n    // mais si on s\u00e9lectionne Faders, on bascule en vue d\u00e9di\u00e9e (un seul panneau).\n    if (wide && name !== 'faders') {\n      panels.keyboard.hidden = false;\n      panels.wheels.hidden = false;\n      panels.faders.hidden = true;\n      return;\n    }\n\n    // Mobile ou vue Faders : un seul panneau actif\n    Object.keys(panels).forEach(k => panels[k].hidden = (k !== name));\n  }\n\n  btns.forEach(b => b.addEventListener('click', () => setActive(b.dataset.tab)));\n\n  window.addEventListener('resize', () => {\n    const active = (btns.find(b=>b.classList.contains('active'))?.dataset.tab) || 'keyboard';\n    setActive(active);\n  });\n\n  setActive('keyboard');\n}\n\n\n  function clamp(v,a,b){ return Math.max(a, Math.min(b, v)); }\n  function faderUiValue(f){\n    const rmin = Number(f.rmin ?? 0);\n    const rmax = Number(f.rmax ?? 100);\n    const norm = clamp(Number(f.norm ?? 0), 0, 1);\n    return rmin + norm * (rmax - rmin);\n  }\n  \n  function niceStep(rmin, rmax){\n    const span = Math.abs(rmax - rmin) || 1;\n    // ~200 pas pour un drag plein \u00e9cran\n    return span / 200;\n  }\n\n  // Grille des faders : reconstruite seulement si les noms ou les plages changent\n  // (changement de page). Sinon seules les valeurs sont mises \u00e0 jour, et jamais celle\n  // d'un fader en cours de glisser ou de saisie au clavier.\n  let faderListKey = null;\n  const faderEntries = new Map();   // i -> {f: dernier \u00e9tat re\u00e7u, inp, editing, dragging}\n\n  // Envoi d'une valeur de fader : une seule requ\u00eate en cours par fader. Si une nouvelle\n  // valeur arrive entre-temps, seule la derni\u00e8re est envoy\u00e9e ensuite (pas d'empilement).\n  const faderSendState = new Map(); // i -> {inFlight, pending}\n  function sendFaderValue(i, v){\n    let st = faderSendState.get(i);\n    if(!st){ st = {inFlight:false, pending:null}; faderSendState.set(i, st); }\n    if(st.inFlight){ st.pending = v; return; }\n    st.inFlight = true;\n    queueSend(`/fader?i=${encodeURIComponent(i)}&v=${encodeURIComponent(v)}`).then(ok=>{\n      if(!ok) showSendError();\n      st.inFlight = false;\n      if(st.pending !== null){\n        const nv = st.pending;\n        st.pending = null;\n        sendFaderValue(i, nv);\n      }\n    });\n  }\n\n  function buildFaderBox(f){\n    const i = Number(f.i);\n    const rmin = Number(f.rmin ?? 0);\n    const rmax = Number(f.rmax ?? 100);\n    const name = (f.name || '').trim() ? f.name : `(empty ${i})`;\n    const entry = { f, inp:null, editing:false, dragging:false };\n\n    const box = document.createElement('div');\n    box.className = 'nb';\n    box.dataset.i = String(i);\n\n    const nm = document.createElement('div');\n    nm.className = 'nbname';\n    nm.textContent = name;\n\n    const row = document.createElement('div');\n    row.className = 'nbrow';\n\n    const inp = document.createElement('input');\n    inp.className = 'nbval';\n    inp.type = 'number';\n    inp.step = '1';\n    inp.value = String(Math.round(faderUiValue(f)));\n    entry.inp = inp;\n\n    const rg = document.createElement('div');\n    rg.className = 'nbrange';\n    rg.textContent = `${rmin} \u2026 ${rmax}`;\n\n    row.appendChild(inp);\n    row.appendChild(rg);\n    box.appendChild(nm);\n    box.appendChild(row);\n\n    // --- envoi pendant le glisser (limit\u00e9 \u00e0 ~25 Hz) ---\n    let lastSentInt = null;\n    let lastSentMs = 0;\n    const SEND_PERIOD_MS = 40;\n\n    const sendDragValue = (vvInt)=>{\n      const now = performance.now();\n      if (vvInt === lastSentInt) return;\n      if ((now - lastSentMs) < SEND_PERIOD_MS) return;\n      lastSentInt = vvInt;\n      lastSentMs = now;\n      sendFaderValue(i, vvInt);\n    };\n\n    // --- valeur saisie ou valeur finale du glisser ---\n    const commit = (rawVal)=>{\n      const v = (rawVal !== undefined) ? Number(rawVal) : Number(inp.value);\n      if (Number.isNaN(v)) return;\n      let vv = clamp(v, Math.min(rmin,rmax), Math.max(rmin,rmax));\n      vv = Math.round(vv); // affichage en entier\n      inp.value = String(vv);\n      sendFaderValue(i, vv);\n    };\n\n    // saisie au clavier : pas de mise \u00e0 jour depuis /state tant que le champ a le focus\n    inp.addEventListener('focus', ()=>{ entry.editing = true; });\n    inp.addEventListener('blur', ()=>{ entry.editing = false; commit(); });\n    inp.addEventListener('keydown', (e)=>{ if (e.key === 'Enter') inp.blur(); });\n\n    // --- glisser vertical sur la valeur ---\n    let drag = null;\n    inp.addEventListener('pointerdown', (e)=>{\n      lastSentInt = null;\n      lastSentMs = 0;\n      entry.dragging = true;\n      inp.setPointerCapture(e.pointerId);\n      const v0 = faderUiValue(entry.f); // derni\u00e8re valeur re\u00e7ue (non arrondie) pour un glisser plus doux\n      drag = { y0: e.clientY, v0, last: v0, step: niceStep(rmin, rmax) };\n      e.preventDefault();\n    });\n\n    inp.addEventListener('pointermove', (e)=>{\n      if(!drag) return;\n      const dy = (drag.y0 - e.clientY);      // vers le haut = augmente\n      let nv = drag.v0 + dy * drag.step;     // 1px ~ step\n      nv = clamp(nv, Math.min(rmin,rmax), Math.max(rmin,rmax));\n      drag.last = nv;\n      const nvInt = Math.round(nv);\n      inp.value = String(nvInt);\n      sendDragValue(nvInt);\n      e.preventDefault();\n    });\n\n    const endDrag = (e)=>{\n      if(!drag) return;\n      const last = drag.last;\n      drag = null;\n      try{ inp.releasePointerCapture(e.pointerId); }catch(_){}\n      commit(last);\n      entry.dragging = false;\n      e.preventDefault();\n    };\n    inp.addEventListener('pointerup', endDrag);\n    inp.addEventListener('pointercancel', endDrag);\n\n    return { box, entry };\n  }\n\n  function updateFaderEntry(entry, f){\n    entry.f = f;\n    if (entry.dragging || entry.editing || document.activeElement === entry.inp) return;\n    const txt = String(Math.round(faderUiValue(f)));\n    if (entry.inp.value !== txt) entry.inp.value = txt;\n  }\n\n  function renderFaders(faders){\n    // faders : tableau de 10 \u00e9l\u00e9ments {i,name,norm,rmin,rmax}\n    const list = faders || [];\n    const key = list.map(f => `${f.i}:${f.name}:${f.rmin}:${f.rmax}`).join('|');\n    const busy = Array.from(faderEntries.values()).some(e => e.dragging || e.editing);\n\n    // pas de reconstruction pendant un glisser ou une saisie : elle sera faite ensuite\n    if (key !== faderListKey && !busy) {\n      faderListKey = key;\n      faderEntries.clear();\n      fadersGrid.innerHTML = '';\n      list.forEach(f=>{\n        const { box, entry } = buildFaderBox(f);\n        faderEntries.set(Number(f.i), entry);\n        fadersGrid.appendChild(box);\n      });\n      return;\n    }\n\n    list.forEach(f=>{\n      const entry = faderEntries.get(Number(f.i));\n      if (entry) updateFaderEntry(entry, f);\n    });\n  }\n\n  let faderPageChanging = false;\n  \n  async function goToFaderPage(targetPage){\n    if (faderPageChanging) return;\n    faderPageChanging = true;\n  \n    targetPage = Number(targetPage || 1);\n  \n    try {\n      while (faderPageIndex < targetPage) {\n        await changeFaderPage(1);\n        await new Promise(r => setTimeout(r, 120));\n      }\n  \n      while (faderPageIndex > targetPage) {\n        await changeFaderPage(-1);\n        await new Promise(r => setTimeout(r, 120));\n      }\n    } finally {\n      faderPageChanging = false;\n    }\n  }\n  async function changeFaderPage(d){\n    const ok = await queueSend(`/faderpage?d=${encodeURIComponent(d)}`);\n    if(!ok){ showSendError(); return; }\n\n    if(d === -1) faderPageIndex = Math.max(1, faderPageIndex - 1);\n    else if(d === 1) faderPageIndex = faderPageIndex + 1;\n  \n    fpageIdxEl.textContent = String(faderPageIndex);\n  }\n  \n  fpagePrev?.addEventListener('click', ()=>changeFaderPage(-1));\n  fpageNext?.addEventListener('click', ()=>changeFaderPage(1));\n  fpageIdxEl.textContent = '1';\n\n// Glisser vertical sur la valeur d'une wheel : 12 px = 1 pas.\n// Les pas sont cumul\u00e9s et envoy\u00e9s en une seule requ\u00eate toutes les 50 ms (step = nombre de pas),\n// au lieu d'une requ\u00eate par pas.\nfunction makeWheelValueDraggable(el){\n  let startY = 0;\n  let accum = 0;\n  const threshold = 12;\n  const wheelIndex = parseInt(el.dataset.wheel);\n\n  let pending = 0;          // pas en attente d'envoi (sign\u00e9s)\n  let flushTimer = null;\n\n  function flush(){\n    flushTimer = null;\n    if (!pending) return;\n    const sign = pending > 0 ? 1 : -1;\n    const n = Math.min(50, Math.abs(pending));   // le serveur limite step \u00e0 50\n    pending -= sign * n;\n    stepWheel(wheelIndex, sign, n);\n    if (pending) flushTimer = setTimeout(flush, 50);\n  }\n\n  function addSteps(d){\n    pending += d;\n    if (!flushTimer) flushTimer = setTimeout(flush, 50);\n  }\n\n  el.addEventListener('pointerdown', function(e){\n    startY = e.clientY;\n    accum = 0;\n    wheelDragIndex = wheelIndex;\n    el.setPointerCapture(e.pointerId);\n    document.documentElement.classList.add('noscroll');\n    document.body.classList.add('noscroll');\n  });\n\n  el.addEventListener('pointermove', function(e){\n    if (!el.hasPointerCapture(e.pointerId)) return;\n\n    let dy = startY - e.clientY;\n    startY = e.clientY;\n    accum += dy;\n\n    while (accum >= threshold) {\n      addSteps(1);\n      accum -= threshold;\n    }\n\n    while (accum <= -threshold) {\n      addSteps(-1);\n      accum += threshold;\n    }\n  });\n\n  function stopDrag(e){\n    if (wheelDragIndex === wheelIndex) wheelDragIndex = 0;\n    document.documentElement.classList.remove('noscroll');\n    document.body.classList.remove('noscroll');\n    try { el.releasePointerCapture(e.pointerId); } catch(err){}\n  }\n\n  el.addEventListener('pointerup', stopDrag);\n  el.addEventListener('pointercancel', stopDrag);\n}\n\nlet stateBusy = false;\n\n// Une seule requ\u00eate /state \u00e0 la fois : si l'ESP est lent, on n'empile pas les requ\u00eates.\nasync function pollState(){\n  if (stateBusy) return;\n  stateBusy = true;\n  try { await fetchState(); }\n  finally { stateBusy = false; }\n}\n\nasync function fetchState(){\n  let timer = null;\n  try{\n    const ctrl = new AbortController();\n    timer = setTimeout(()=>ctrl.abort(), 3000);\n    const r=await fetch('/state',{cache:'no-store', signal: ctrl.signal});\n    if(!r.ok) throw new Error('http '+r.status);\n    const j=await r.json();\n\n    if (j.fs8WheelFilterSeq !== undefined &&\n        Number(j.fs8WheelFilterSeq) !== lastFs8WheelFilterSeq) {\n      lastFs8WheelFilterSeq = Number(j.fs8WheelFilterSeq);\n\n      if (j.fs8WheelFilterGroup !== undefined) {\n        filterGroup = Number(j.fs8WheelFilterGroup);\n        for(const id of ['f_all','f_1','f_2','f_3','f_4','f_5']){\n          document.getElementById(id)?.classList.remove('active');\n        }\n        document.getElementById(filterGroup===0?'f_all':('f_'+filterGroup))?.classList.add('active');\n      }\n    }\n\n    if (j.fs8FaderPageSeq !== undefined &&\n        Number(j.fs8FaderPageSeq) !== lastFs8FaderPageSeq) {\n      lastFs8FaderPageSeq = Number(j.fs8FaderPageSeq);\n\n      const targetPage = Number(j.fs8FaderPage || 1);\n      if (targetPage !== faderPageIndex) {\n        goToFaderPage(targetPage);\n      }\n    }\n\n    if (j.fs8UiTabSeq !== undefined &&\n        Number(j.fs8UiTabSeq) !== lastFs8UiTabSeq) {\n      lastFs8UiTabSeq = Number(j.fs8UiTabSeq);\n\n      if (j.fs8UiTab !== undefined) {\n        const requestedTab = Number(j.fs8UiTab) === 2 ? 'faders' : 'wheels';\n        const currentTab = document.querySelector('#tabsbar .tabbtn.active')?.dataset.tab;\n\n        if (currentTab !== requestedTab) {\n          document.querySelector(`#tabsbar .tabbtn[data-tab=\"${requestedTab}\"]`)?.click();\n        }\n      }\n    }\n\n    if (Array.isArray(j.cmdBarAssigns)) {\n      let changed = false;\n      j.cmdBarAssigns.slice(0,11).forEach((a, idx)=>{\n        const key = String(a.key || ('cmdbar_'+(idx+1)));\n        const label = cmdBarDisplayLabel(a.label, key, idx+1);\n        if(!CMD_BAR_KEYS[idx] || CMD_BAR_KEYS[idx].label !== label || CMD_BAR_KEYS[idx].key !== key){\n          CMD_BAR_KEYS[idx] = {label, key};\n          changed = true;\n        }\n      });\n      if(changed) renderCmdBarKeys();\n    }\n\n    if (Array.isArray(j.macroFireAssigns)) {\n      let macroChanged = false;\n      j.macroFireAssigns.slice(0,20).forEach((n, idx)=>{\n        const val = Math.max(1, Math.min(65535, Math.round(Number(n)||idx+1)));\n        if(!MACRO_FIRE_KEYS[idx] || Number(MACRO_FIRE_KEYS[idx].n) !== val){\n          MACRO_FIRE_KEYS[idx] = {n:val};\n          macroChanged = true;\n        }\n      });\n      if(macroChanged){\n        updateMacroFireButtons();\n        refreshCmdBarMacroLabels();\n      }\n    }\n\n    if (j.cmdBarKeySeq !== undefined && Number(j.cmdBarKeySeq) !== lastCmdBarKeySeq) {\n      lastCmdBarKeySeq = Number(j.cmdBarKeySeq);\n      const fbIndex = Number(j.cmdBarKeyIndex || 0);\n      const isLocalMouseEcho = (fbIndex === cmdBarLocalPressIndex && Date.now() < cmdBarLocalPressUntil);\n      if(isLocalMouseEcho){\n        cmdBarLocalPressIndex = 0;\n        cmdBarLocalPressUntil = 0;\n      }else{\n        flashCmdBarKey(fbIndex, Number(j.cmdBarKeyValue || 0));\n      }\n    }\n\n    activeChanEl.textContent=j.activeChan||'';\n    eosCmdEl.textContent = j.eosCmd || '';\n\n    const ip = (j.eosIP || '').trim();\n    if (j.oscConnected && ip) connEl.textContent = ip + ':3032';\n    else if (ip) connEl.textContent = ip + ':3032 (offline)';\n    else connEl.textContent = 'en attente\u2026';\n\n    if (j.stepDefault !== undefined && !editingStep) setStepUI(j.stepDefault);\n\n    render(j.wheels||[]);\n    lastFaders = j.faders || [];\n    renderFaders(lastFaders);   // ne touche pas un fader en cours de glisser ou de saisie\n    updateSoftKeys(j.softkeys || {});\n  }catch(e){\n    connEl.textContent='erreur / pas de donn\u00e9es';\n  }finally{\n    if (timer) clearTimeout(timer);\n  }\n}\n\n// INIT\napInfoEl.textContent = SIM_HOST;\nfillStepOptions();\nsetStepUI(1);\n\nrenderKeyboardGroups();\nrenderCmdNavKeys();\nrenderCmdBarKeys();\nsoftkeysEl = document.getElementById('softkeys');\nmacroFireEl = document.getElementById('macroFireGrid');\nrenderSoftKeys();\nrenderMacroFireKeys();\n\nsetupTabs();\n\nsetInterval(pollState, 400);\npollState();\n<\/script>\n<\/body><\/html>\n";
+const PAGE_NETWORK = "\n<!doctype html><html lang=\"fr\"><head>\n<meta charset=\"utf-8\"/><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"/>\n<title>EOS Wheels - Setup<\/title>\n<style>\nbody{font-family:system-ui,Arial,sans-serif;margin:18px;background:#111;color:#eee;}\n.card{background:#1a1a1a;border:1px solid #333;border-radius:12px;padding:14px;margin:12px 0;}\na.btn,button{display:inline-block;background:#333;color:#eee;border:1px solid #555;border-radius:10px;padding:10px 14px;margin:6px;text-decoration:none;font-size:16px;}\na.btn:hover,button:hover{background:#444;}\ncode{background:#222;padding:2px 6px;border-radius:6px;}\n.small{color:#aaa;font-size:14px;line-height:1.4;}\n.help h3{margin:16px 0 6px 0;font-size:17px;color:#fff;}\n.help ol,.help ul{margin:6px 0 6px 20px;padding:0;line-height:1.5;}\n.help li{margin:3px 0;}\ndetails{margin:8px 0;}\nsummary{cursor:pointer;font-weight:bold;padding:6px 0;}\ntable.st{border-collapse:collapse;width:100%;margin:8px 0;}\ntable.st th,table.st td{border-bottom:1px solid #333;padding:8px 6px;text-align:left;font-size:15px;}\ntable.st th{color:#aaa;font-weight:normal;}\n.tag{display:inline-block;border-radius:8px;padding:2px 8px;font-size:13px;background:#333;}\n.tag.ok{background:#1f5f2a;}\n<\/style><\/head><body>\n<h1>EOS Wheels - Setup<\/h1>\n<a class=\"btn\" href=\"/\">Retour interface EOS<\/a>\n<a class=\"btn\" href=\"#aide\">Notice<\/a>\n<div class=\"card\">\n  <h2>Mode actuel<\/h2>\n  <p><b>MODE_WIFI<\/b><\/p>\n  <p>Firmware : <code>VERSION_TXT<\/code><\/p>\n  <p>Hostname : <code>HOSTNAME_TXT<\/code><\/p>\n  <p>Nom OSC : <code>OSCNAME_TXT<\/code><\/p>\n  <p>AP local : <code>AP_SSID_TXT<\/code> / <code>AP_PASS_TXT<\/code><\/p>\n  <p>IP AP : <code>AP_IP_TXT<\/code><\/p>\n  <p>IP WiFi client : <code>STA_IP_TXT<\/code><\/p>\n  <p class=\"small\">Envois vers EOS interrompus depuis le d\u00e9marrage (reconnexion automatique) : SENDERR_TXT<\/p>\n<\/div>\n<div class=\"card\">\n  <h2>Bouton de mode (lu au d\u00e9marrage)<\/h2>\n  <p class=\"small\">Position AP (<code>WIFI_MODE_PIN<\/code> reli\u00e9 \u00e0 GND) : mode AP local.<br>\n  Autre position : mode WiFiManager / client WiFi.<br>\n  Le mode n'est lu qu'\u00e0 l'allumage : changer la position puis red\u00e9marrer.<\/p>\n<\/div>\nEOS_CARD_HTML\n<div class=\"card\">\n  <h2>Actions<\/h2>\n  <a class=\"btn\" href=\"/\">Retour interface EOS<\/a>\n  <a class=\"btn\" href=\"/setup/reset\" onclick=\"return confirm('Effacer les identifiants WiFi enregistr\u00e9s ?');\">Reset WiFiManager<\/a>\n  <a class=\"btn\" href=\"/setup/restart\">Red\u00e9marrer<\/a>\n  <p class=\"small\">Pour changer de mode, bascule le bouton de mode puis red\u00e9marre l'ESP.<\/p>\n<\/div>\n";
+const PAGE_SETUP_HELP = "\n<div class=\"card help\" id=\"aide\">\n  <h2>Notice simplifi\u00e9e<\/h2>\n\n  <h3>1. Choisir le mode WiFi<\/h3>\n  <p class=\"small\">Le bouton de mode est lu \u00e0 l'allumage.<\/p>\n  <details open><summary>Mode AP local (le plus simple)<\/summary>\n  <ol>\n    <li>Mettre le bouton en position AP puis allumer.<\/li>\n    <li>Connecter l'ordinateur Eos / Nomad et le smartphone au WiFi <code>EOS_WHEELS<\/code>, mot de passe <code>12345678<\/code>.<\/li>\n    <li>Ouvrir <code>http://192.168.4.1<\/code> dans un navigateur.<\/li>\n    <li>Eos est d\u00e9tect\u00e9 automatiquement parmi les appareils connect\u00e9s (8 maximum).<\/li>\n  <\/ol><\/details>\n  <details><summary>Mode client WiFi (r\u00e9seau existant)<\/summary>\n  <ol>\n    <li>Mettre le bouton dans l'autre position puis allumer.<\/li>\n    <li>Premi\u00e8re fois : se connecter au WiFi <code>EOS_WHEELS_CONFIG<\/code> (mot de passe <code>12345678<\/code>), choisir le r\u00e9seau et saisir son mot de passe. Le portail se ferme apr\u00e8s 3 minutes sans action.<\/li>\n    <li>Retrouver l'adresse IP de l'app sur le routeur (nom <code>EOS-WHEELS<\/code>) et l'ouvrir dans un navigateur.<\/li>\n    <li>Dans cette page, saisir l'adresse IP de l'ordinateur Eos / Nomad et <b>Enregistrer<\/b>.<\/li>\n  <\/ol><\/details>\n\n  <h3>2. C\u00f4t\u00e9 Eos<\/h3>\n  <p class=\"small\">L'app se connecte \u00e0 Eos en OSC TCP sur le port <code>3032<\/code>. L'\u00e9tat de la connexion s'affiche en haut de l'interface : <code>IP:3032<\/code> connect\u00e9, <code>(offline)<\/code> ou <code>en attente\u2026<\/code>.<\/p>\n\n  <h3>3. Utiliser l'interface<\/h3>\n  <ul>\n    <li><b>Keyboard<\/b> : touches du pupitre Eos, par cat\u00e9gories.<\/li>\n    <li><b>Wheels<\/b> : roues actives du canal s\u00e9lectionn\u00e9, filtr\u00e9es par famille. Boutons \u2212 / +, ou glisser la valeur. Le pas se r\u00e8gle avec <b>Step<\/b>.<\/li>\n    <li><b>Faders<\/b> : 10 faders de la page en cours, boutons Page \u2212 / Page +. Glisser la valeur ou la saisir.<\/li>\n    <li><b>Barre de commande<\/b> : Blind, Live, Shift, Esc, Last, Next, Clear, Enter.<\/li>\n  <\/ul>\n\n  <h3>4. Raccourcis /key et Macro / Fire<\/h3>\n  <ul>\n    <li>11 boutons rapides <code>/key/1<\/code> \u00e0 <code>/key/11<\/code>.<\/li>\n    <li>Appui long sur un bouton : il devient rouge. Appuyer ensuite sur une touche Eos pour l'affecter.<\/li>\n    <li>R\u00e9appuyer sur le bouton rouge sans choisir de touche : affectation r\u00e9initialis\u00e9e.<\/li>\n    <li>20 boutons Macro / Fire, chacun affect\u00e9 \u00e0 un num\u00e9ro de macro Eos.<\/li>\n    <li>Les affectations sont gard\u00e9es apr\u00e8s red\u00e9marrage.<\/li>\n  <\/ul>\n\n  <h3>5. Pilotage OSC (FS8, BOITACLIK)<\/h3>\n  <p class=\"small\">Les contr\u00f4leurs doivent viser l'adresse IP de l'app sur le port <code>8889<\/code>.<\/p>\n  <ul>\n    <li><code>/left/1..10<\/code> et <code>/right/1..10<\/code> (entier) : encodeurs, sur les wheels ou les faders.<\/li>\n    <li><code>/push/7<\/code> : onglet Wheels. <code>/push/8<\/code> : onglet Faders.<\/li>\n    <li><code>/push/1..6<\/code> : filtre de wheels (onglet Wheels) ou page de faders (onglet Faders).<\/li>\n    <li><code>/key/1..11<\/code> 1 / 0 : boutons rapides.<\/li>\n    <li><code>/network/ip \"192.168.1.50\"<\/code> : IP Eos, comme le champ ci-dessus.<\/li>\n  <\/ul>\n  <p class=\"small\">Commandes communes de la gamme, sur le port <code>8888<\/code> :<\/p>\n  <ul>\n    <li><code>/helloworld<\/code> : l'app s'annonce en broadcast sur le port 8889 (aussi au d\u00e9marrage).<\/li>\n    <li><code>/POOL_REQUEST 1<\/code> : r\u00e9ponse <code>/Pool_REPLY<\/code> avec l'IP de l'app et celle d'Eos.<\/li>\n    <li><code>/network/ip \"192.168.1.50\"<\/code> : IP Eos.<\/li>\n  <\/ul>\n  <p class=\"small\">M\u00e9moires pr\u00eates \u00e0 l'emploi pour FS8 et BOITACLIK : dossier <b>memory-EosAPP<\/b> de la notice compl\u00e8te.<\/p>\n<\/div>\n<\/body><\/html>\n";
+const PAGE_EOS_IP_FORM = "<div class=\"card\">\n  <h2>Adresse IP EOS<\/h2>\n  <form method=\"GET\" action=\"/setup/save\">\n    <p class=\"small\">Adresse IP de l\u2019ordinateur qui ex\u00e9cute ETCnomad / EOS, pour la connexion OSC TCP 3032.<\/p>\n    <p><b>EOS_IP_NOTE<\/b><\/p>\n    <input name=\"eosip\" value=\"EOS_IP_TXT\" placeholder=\"ex: 192.168.1.50\" style=\"background:#0f0f0f;color:#eee;border:1px solid #555;border-radius:10px;padding:10px;font-size:16px;min-width:220px;\">\n    <button type=\"submit\">Enregistrer<\/button>\n  <\/form>\n<\/div>";
+
+/* =====================================================================
+   Eos Server App (EOS/eosServerApp/eosServerApp.ino, 4b08)
+   ===================================================================== */
+const VERSION = "4b08", HOSTNAME = "EOS-WHEELS", DEVICE_NAME = "/CTRL/StuART_EOS/EOS-WHEELS";
+const AP_SSID = "EOS_WHEELS", AP_PASS = "12345678", CONFIG_AP_SSID = "EOS_WHEELS_CONFIG";
+const EOS_IP_STA = "192.168.1.20", EOS_IP_AP = "192.168.4.3", PHONE_AP = "192.168.4.2";
+let E = null;
+function freshApp() {
+  const keys = { label: [""], key: [""] };
+  for (let i = 1; i <= 11; i++) { keys.label.push("/key/" + i); keys.key.push("cmdbar_" + i); }
+  return {
+    wifiApMode: true, eosConfiguredIP: "", eosHostIP: "", connected: false, lastTry: -1e9, candidate: -1, sendErrors: 0,
+    step: 1, fs8Mode: 1, fs8Group: 0, fs8Tab: 1, fs8GroupSeq: 0, fs8TabSeq: 0, fs8Page: 1, fs8PageSeq: 0,
+    fbIndex: 0, fbValue: 0, fbSeq: 0, cmdLabel: keys.label, cmdKey: keys.key, macro: [0].concat(Array.from({ length: 20 }, (_, i) => i + 1)),
+    wheels: [], activeChan: "", eosCmd: "", softkeys: new Array(13).fill(""),
+    faders: Array.from({ length: 11 }, () => ({ name: "", norm: 0, rmin: 0, rmax: 100 })), faderConfigSent: false, helloAt: 0
+  };
+}
+const stations = () => !E.wifiApMode ? [] : [PHONE_AP].concat(EOS.on ? [EOS_IP_AP] : []);
+
+/* ---------- console Eos virtuelle ---------- */
+const EOS = { on: true, sel: [1], cmd: "", ch: {}, page: 1, faders: {}, log: [], conn: false };
+function eosChanParams(c) {
+  return c <= 10 ? [["Intens", 1], ["Red", 3], ["Green", 3], ["Blue", 3], ["White", 3], ["Zoom", 4], ["Strobe", 6]] : [["Intens", 1], ["Pan", 2], ["Tilt", 2], ["Cyan", 3], ["Magenta", 3], ["Yellow", 3], ["Zoom", 4], ["Edge", 4], ["Iris", 5], ["Gobo Select", 5]];
+}
+function eosVal(c, p) { const k = c + ":" + p; if (EOS.ch[k] === undefined) EOS.ch[k] = p === "Pan" || p === "Tilt" ? 0 : p === "Zoom" ? 50 : 0; return EOS.ch[k]; }
+function eosLog(m) { EOS.log.unshift(m); EOS.log.length = Math.min(EOS.log.length, 3); }
+// Eos → appli : une trame OSC sur la connexion TCP
+function eosOut(addr, args) { if (!E || !E.connected) return; SIM.logIn(addr, args, E.eosHostIP, 3032, false, "TCP"); eosDecode(addr, args); }
+function eosSendActive() {
+  const c = EOS.sel[0] || 0;
+  eosOut("/eos/out/active/chan", [sA(c ? c + " [" + Math.round(eosVal(c, "Intens")) + "] " + (c <= 10 ? "LED Wash" : "Spot Mover") : "")]);
+  const ps = c ? eosChanParams(c) : [];
+  for (let i = 1; i <= Math.max(ps.length, E.wheels.length ? E.wheels.length - 1 : 0); i++) {
+    if (i <= ps.length) { const [n, g] = ps[i - 1], v = eosVal(c, n); eosOut("/eos/out/active/wheel/" + i, [sA(n + "  [" + (Math.round(v * 10) / 10) + "]"), iA(g), fA(v)]); }
+    else eosOut("/eos/out/active/wheel/" + i, [sA(""), iA(0), fA(0)]);
+  }
+}
+function eosSendCmd() { eosOut("/eos/out/cmd", [sA("LIVE: Cmd: " + EOS.cmd)]); }
+function eosSendFaders() {
+  for (let i = 1; i <= 10; i++) {
+    const n = (EOS.page - 1) * 10 + i, f = EOS.faders[n] || (EOS.faders[n] = { v: 0 });
+    eosOut("/eos/out/fader/1/" + i + "/name", [sA(n === 1 ? "1/1 Main" : "Sub " + n)]);
+    eosOut("/eos/fader/1/" + i, [fA(f.v)]);
+  }
+}
+function eosConnected() {
+  ["Sneak", "Rem Dim", "Highlight", "Lowlight", "Home", "Make Null", "Make Manual", "Preheat", "Query", "Capture", "More SK", "Fan"].forEach((l, i) => eosOut("/eos/out/softkey/" + (i + 1), [sA(l)]));
+  eosSendCmd(); eosSendActive();
+}
+const KEYTXT = { at: "@", "@": "@", Thru: "Thru", "+": "+", "-": "-", Full: "Full", Out: "Out", ".": ".", "\\": "/", Sneak: "Sneak", Home: "Home", Cue: "Cue", Group: "Group", Sub: "Sub", Preset: "Preset", Record: "Record", Update: "Update", Delete: "Delete", Label: "Label", Part: "Part", Delay: "Delay", Mark: "Mark", Park: "Park", Copy_To: "Copy To", Recall_From: "Recall From", Query: "Query" };
+function eosKey(name, v) {
+  if (!v) return;
+  if (/^\d$/.test(name)) EOS.cmd += (EOS.cmd && !/[\d.]$/.test(EOS.cmd) ? " " : "") + name;
+  else if (name === "Clear_Cmd") EOS.cmd = EOS.cmd.replace(/\s*\S+$/, "");
+  else if (name === "Enter") eosExec();
+  else if (name === "Escape") EOS.cmd = "";
+  else if (name === "Live" || name === "Blind" || name === "Shift" || name === "Next" || name === "Last" || name === "go_0" || name === "stop") { eosLog("touche " + name); if (name === "Next" || name === "Last") { const c = (EOS.sel[0] || 0) + (name === "Next" ? 1 : -1); if (c >= 1 && c <= 20) { EOS.sel = [c]; eosSendActive(); } } }
+  else if (KEYTXT[name]) EOS.cmd += (EOS.cmd ? " " : "") + KEYTXT[name];
+  else eosLog("touche " + name);
+  eosSendCmd();
+}
+function eosExec() {
+  const t = EOS.cmd.trim(); EOS.cmd = "";
+  const m = /^(\d+)(?:\s*Thru\s*(\d+))?(?:\s*@\s*(Full|Out|\d+))?$/.exec(t.replace(/\s+/g, " ").replace(/ ?Thru ?/g, " Thru ").trim());
+  if (m) {
+    const a = +m[1], b = m[2] ? +m[2] : a, chans = [];
+    for (let c = Math.min(a, b); c <= Math.max(a, b); c++) if (c >= 1 && c <= 20) chans.push(c);
+    if (chans.length) {
+      EOS.sel = chans;
+      if (m[3]) { const v = m[3] === "Full" ? 100 : m[3] === "Out" ? 0 : clamp(+m[3], 0, 100); chans.forEach(c => { EOS.ch[c + ":Intens"] = v; }); eosLog(t + " ✓"); }
+      else eosLog("sélection " + t);
+      eosSendActive();
+    }
+  } else if (t) eosLog("« " + t + " » : non géré par la console virtuelle");
+  eosSendCmd();
+}
+// appli → Eos
+function eosReceive(addr, args) {
+  if (!EOS.on) return;
+  if (addr.startsWith("/eos/key/")) eosKey(addr.slice(9), args[0] ? args[0].v : 1);
+  else if (addr.startsWith("/eos/active/wheel/")) {
+    const i = +addr.slice(18), c = EOS.sel[0]; if (!c) return; const ps = eosChanParams(c); if (i < 1 || i > ps.length) return;
+    const [n] = ps[i - 1], lim = n === "Pan" ? [-270, 270] : n === "Tilt" ? [-135, 135] : [0, 100], d = argInt(args, 0);
+    EOS.sel.forEach(ch => { EOS.ch[ch + ":" + n] = clamp(eosVal(ch, n) + d * (n === "Pan" || n === "Tilt" ? 1 : 0.5), lim[0], lim[1]); });
+    eosSendActive();
+  }
+  else if (/^\/eos\/fader\/1\/\d+$/.test(addr)) { const i = +addr.split("/")[4], n = (EOS.page - 1) * 10 + i; (EOS.faders[n] || (EOS.faders[n] = { v: 0 })).v = clamp(args[0] ? +args[0].v : 0, 0, 1); eosOut("/eos/fader/1/" + i, [fA(EOS.faders[n].v)]); }
+  else if (/^\/eos\/fader\/1\/page\/-?1$/.test(addr)) { EOS.page = clamp(EOS.page + +addr.split("/")[5], 1, 10); eosLog("page de faders " + EOS.page); eosSendFaders(); }
+  else if (addr === "/eos/fader/1/config/10") eosSendFaders();
+  else if (addr === "/eos/macro/fire") eosLog("Macro " + argInt(args, 0) + " exécutée");
+  renderEos();
+}
+
+/* ---------- appli : réception des trames Eos (decodeOscMessageCapture) ---------- */
+function cleanWheelName(s) { s = String(s).slice(0, 95); const lb = s.lastIndexOf("["); if (lb >= 0 && s.indexOf("]", lb) >= 0) s = s.slice(0, lb); return s.trim().slice(0, 47); }
+function eosDecode(addr, a) {
+  if (addr === "/eos/out/active/chan") { if (isStr(a, 0)) E.activeChan = (a[0].v.trim().split(/\s+/)[0] || "").slice(0, 95); return; }
+  if (addr === "/eos/out/cmd") { if (isStr(a, 0)) E.eosCmd = a[0].v.slice(0, 127); return; }
+  let m;
+  if ((m = /^\/eos\/out\/softkey\/(\d+)/.exec(addr))) { const i = +m[1]; if (i >= 1 && i <= 12 && isStr(a, 0)) E.softkeys[i] = a[0].v.slice(0, 63); return; }
+  if ((m = /^\/eos\/out\/active\/wheel\/(\d+)/.exec(addr))) {
+    const i = +m[1]; if (i < 1 || i > 64) return;
+    const w = E.wheels[i] || (E.wheels[i] = { name: "", group: 0, value: 0 });
+    w.valid = true; a.forEach(x => { if (x.t === "s") w.name = cleanWheelName(x.v); else if (x.t === "i") w.group = x.v; else if (x.t === "f") w.value = x.v; });
+    return;
+  }
+  if ((m = /^\/eos\/(?:out\/)?fader\/1\/(\d+)$/.exec(addr))) { const i = +m[1]; if (i >= 1 && i <= 10 && a[0] && a[0].t === "f") E.faders[i].norm = clamp(a[0].v, 0, 1); return; }
+  if ((m = /^\/eos\/out\/fader\/1\/(\d+)\/name$/.exec(addr))) { const i = +m[1]; if (i >= 1 && i <= 10 && isStr(a, 0)) E.faders[i].name = a[0].v.slice(0, 63); }
+}
+
+/* ---------- appli : envoi vers Eos ---------- */
+function sendEos(addr, args) {
+  if (!E.connected) return false;
+  SIM.logOut("eos", E.eosHostIP, 3032, addr, args, "TCP");
+  setTimeout(() => eosReceive(addr, args), 2);
+  return true;
+}
+const eosKeyOscName = k => k === "/" ? "\\" : k;
+function parseMacroFireAction(a) {
+  let m;
+  if ((m = /^macrobtn:(\d+)$/.exec(a))) { const i = +m[1]; if (i < 1 || i > 20) return null; return E.macro[i] || i; }
+  if ((m = /^(?:macrofire|mfire):(\d+)$/.exec(a))) { const n = +m[1]; return n >= 1 && n <= 65535 ? n : null; }
+  return null;
+}
+function sendAssignedAction(action, v) {
+  if (!action) return false;
+  const n = parseMacroFireAction(action);
+  if (n !== null) { if (!v) return true; return sendEos("/eos/macro/fire", [iA(n)]); }
+  return sendEos("/eos/key/" + eosKeyOscName(action), [fA(v ? 1 : 0)]);
+}
+function sendWheelDelta(i, d) { if (i < 1 || i > 64) return false; const w = E.wheels[i] || (E.wheels[i] = { name: "", group: 0, value: 0 }); w.value += d; return sendEos("/eos/active/wheel/" + i, [iA(d)]); }
+function sendFaderDelta(i, steps) {
+  if (i < 1 || i > 10) return false; if (!steps) return true;
+  let { rmin, rmax } = E.faders[i]; if (rmax === rmin) { rmin = 0; rmax = 100; }
+  let ui = rmin + E.faders[i].norm * (rmax - rmin) + steps; ui = clamp(ui, Math.min(rmin, rmax), Math.max(rmin, rmax));
+  const norm = clamp((ui - rmin) / (rmax - rmin), 0, 1); E.faders[i].norm = norm;
+  return sendEos("/eos/fader/1/" + i, [fA(norm)]);
+}
+function noteFeedback(i, v) { if (i < 1 || i > 11 || !v) return; E.fbIndex = i; E.fbValue = 1; E.fbSeq++; }
+
+/* ---------- connexion TCP (ensureOscConnected, une tentative par seconde) ---------- */
+function tryConnectTo(ip) {
+  E.connected = false;
+  const ok = EOS.on && ((E.wifiApMode && ip === EOS_IP_AP) || (!E.wifiApMode && ip === EOS_IP_STA));
+  SIM.serial("Connexion OSC TCP vers " + ip + ":3032 … " + (ok ? "OK" : "échec (250 ms)"));
+  if (!ok) return false;
+  E.connected = true; E.eosHostIP = ip; E.faderConfigSent = false; EOS.conn = true;
+  eosConnected();
+  return true;
+}
+function ensureOscConnected() {
+  if (E.connected) return;
+  if (msNow() - E.lastTry < 1000) return; E.lastTry = msNow();
+  if (!E.wifiApMode && E.eosConfiguredIP) { E.eosHostIP = E.eosConfiguredIP; tryConnectTo(E.eosConfiguredIP); return; }
+  if (!E.wifiApMode) return;
+  const st = stations(); if (!st.length) return;
+  if (E.eosHostIP) { if (st.includes(E.eosHostIP) && tryConnectTo(E.eosHostIP)) return; E.eosHostIP = ""; return; }
+  E.candidate = (E.candidate + 1) % st.length; tryConnectTo(st[E.candidate]);
+}
+function dropConnection() { if (E && E.connected) { E.connected = false; EOS.conn = false; SIM.serial("EOS déconnecté"); if (!E.wifiApMode && E.eosConfiguredIP) E.eosHostIP = E.eosConfiguredIP; E.candidate = -1; E.faderConfigSent = false; } }
+const msNow = () => performance.now();
+function loopTick() {
+  if (!SIM.online()) return;
+  if (E.helloAt && msNow() >= E.helloAt) { E.helloAt = 0; SIM.send("broadcast", "255.255.255.255", 8889, DEVICE_NAME + "/helloworld", [sA(SIM.ip()), iA(8888)]); }
+  if (E.wifiApMode && E.eosHostIP && !E.connected && !stations().includes(E.eosHostIP)) { E.eosHostIP = ""; E.candidate = -1; }
+  const was = E.connected;
+  ensureOscConnected();
+  if (E.connected && !E.faderConfigSent) { if (sendEos("/eos/fader/1/config/10", [])) E.faderConfigSent = true; }
+  if (was !== E.connected) renderAllSoon();
+}
+
+/* ---------- UDP 8888 (ctrlOscRead) et 8889 (fs8OscRead) ---------- */
+function setEosIP(ip) { E.eosConfiguredIP = ip; if (!E.wifiApMode) { E.eosHostIP = ip; E.candidate = -1; dropConnection(); } SIM.fs.write("/eos_ip.txt", (ip || "") + "\r\n"); return true; }
+function networkIp(a) { const t = isStr(a, 0) ? a[0].v.slice(0, 23).trim() : ""; if (t !== "" && !validIP(t)) return; setEosIP(t); }
+function argIntR(a, i) { if (!a[i]) return null; if (a[i].t === "i") return a[i].v; if (a[i].t === "f") return Math.round(a[i].v); return null; }
+function filteredWheel(n) { let c = 0; for (let i = 1; i <= 64; i++) { const w = E.wheels[i]; if (!w || !w.valid || !w.name) continue; if (E.fs8Group !== 0 && w.group !== E.fs8Group) continue; if (++c === n) return i; } return -1; }
+function fs8EncoderDo(i, steps) { if (i < 1 || i > 10 || !steps) return; if (E.fs8Mode === 0) sendFaderDelta(i, steps); else if (E.fs8Mode === 1) { const w = filteredWheel(i); if (w > 0) sendWheelDelta(w, steps); } }
+DEVICE.ports = [8888, 8889];
+DEVICE.onOSC = function (addr, a, fromIp, port) {
+  if (port === 8888) {
+    if (addr === "/helloworld") E.helloAt = msNow() + 50 + rnd(1950);
+    else if (addr === "/POOL_REQUEST") { let v = 1; if (a.length) { const x = argIntR(a, 0); if (x !== null) v = x; } if (v === 1) SIM.send("broadcast", "255.255.255.255", 8889, "/Pool_REPLY", [sA(DEVICE_NAME), sA("IN"), sA(SIM.ip()), iA(8888), sA("OUT"), sA(E.connected ? E.eosHostIP : (!E.wifiApMode && E.eosConfiguredIP) ? E.eosConfiguredIP : "0.0.0.0"), iA(3032)]); }
+    else if (addr === "/network/ip") networkIp(a);
+    return;
+  }
+  const ad = addr.slice(0, 63); let m;
+  if ((m = /^\/(left|right)\/(.*)$/.exec(ad))) { const i = toInt(m[2]), s = argIntR(a, 0); if (i >= 1 && i <= 10 && s !== null) fs8EncoderDo(i, s); }
+  else if ((m = /^\/push\/(.*)$/.exec(ad))) {
+    const i = toInt(m[1]), v = argIntR(a, 0); if (!(i >= 1 && i <= 10) || v === null) return;
+    if (v === 1) {
+      if (i === 7) { E.fs8Mode = 1; E.fs8Tab = 1; E.fs8TabSeq++; return; }
+      if (i === 8) { E.fs8Mode = 0; E.fs8Tab = 2; E.fs8TabSeq++; return; }
+      if (E.fs8Mode === 1 && i <= 6) { E.fs8Group = i - 1; E.fs8GroupSeq++; return; }
+      if (E.fs8Mode === 0 && i <= 6) { E.fs8Page = i; E.fs8PageSeq++; return; }
+    }
+  }
+  else if (ad === "/network/ip") networkIp(a);
+  else if ((m = /^\/key\/(.*)$/.exec(ad))) { const i = toInt(m[1]), r = argIntR(a, 0); if (i >= 1 && i <= 11 && r !== null) { const v = r ? 1 : 0; noteFeedback(i, v); if (E.cmdKey[i]) sendAssignedAction(E.cmdKey[i], v); } }
+};
+
+/* ---------- serveur HTTP simulé (API appelée par la page d'origine) ---------- */
+function stateJson() {
+  const w = []; for (let i = 1; i <= 64; i++) { const x = E.wheels[i]; if (x && x.valid && x.name) w.push({ i, name: x.name, group: x.group, value: Math.round((isFinite(x.value) ? x.value : 0) * 1000) / 1000 }); }
+  const sk = {}; for (let i = 1; i <= 12; i++) sk[i] = E.softkeys[i];
+  return JSON.stringify({ activeChan: E.activeChan, eosCmd: E.eosCmd, stepDefault: E.step, oscConnected: E.connected, fs8WheelFilterGroup: E.fs8Group, fs8UiTab: E.fs8Tab, fs8WheelFilterSeq: E.fs8GroupSeq, fs8UiTabSeq: E.fs8TabSeq, fs8FaderPage: E.fs8Page, fs8FaderPageSeq: E.fs8PageSeq, cmdBarKeyIndex: E.fbIndex, cmdBarKeyValue: E.fbValue, cmdBarKeySeq: E.fbSeq,
+    cmdBarAssigns: E.cmdLabel.slice(1).map((l, i) => ({ label: l, key: E.cmdKey[i + 1] })), macroFireAssigns: E.macro.slice(1), eosIP: E.connected ? E.eosHostIP : "", softkeys: sk, wheels: w,
+    faders: E.faders.slice(1).map((f, i) => ({ i: i + 1, name: f.name, norm: Math.round(f.norm * 1e4) / 1e4, rmin: f.rmin, rmax: f.rmax })) });
+}
+function saveCmdBar() { let s = ""; for (let i = 1; i <= 11; i++) s += E.cmdLabel[i] + "|" + E.cmdKey[i] + "\r\n"; SIM.fs.write("/cmdbar_keys.txt", s); }
+function saveMacros() { SIM.fs.write("/macro_fire.txt", E.macro.slice(1).join("\r\n") + "\r\n"); }
+function http(path) {
+  const u = new URL(path, "http://x"), q = u.searchParams, has = k => q.has(k), arg = k => q.get(k) || "";
+  const R = (code, body, type) => [code, body, type || "text/plain"];
+  const ok = b => R(b ? 200 : 500, b ? "OK" : "OSC send failed");
+  switch (u.pathname) {
+    case "/state": return R(200, stateJson(), "application/json");
+    case "/step": if (!has("value")) return R(400, "Missing value"); E.step = clamp(toInt(arg("value")), 1, 50); return R(200, "OK");
+    case "/wheel": {
+      if (!has("i")) return R(400, "Missing i"); const i = toInt(arg("i")); if (i < 1 || i > 64) return R(400, "i out of range");
+      const sign = has("sign") ? toInt(arg("sign")) : has("d") ? toInt(arg("d")) : null; if (sign === null) return R(400, "Missing sign"); if (sign !== 1 && sign !== -1) return R(400, "sign must be -1 or 1");
+      const step = clamp(has("step") ? toInt(arg("step")) : E.step, 1, 50); return ok(sendWheelDelta(i, sign * step));
+    }
+    case "/key": {
+      if (!has("name")) return R(400, "Missing name"); if (!has("v")) return R(400, "Missing v");
+      const name = arg("name").trim(); if (!name || name.length > 64) return R(400, "Bad name"); const v = toInt(arg("v")); if (v !== 0 && v !== 1) return R(400, "v must be 0 or 1");
+      if (name.startsWith("cmdbar_")) noteFeedback(toInt(name.slice(7)), v);
+      return ok(sendAssignedAction(name, v));
+    }
+    case "/cmdbar/key": { const i = toInt(arg("i")), v = toInt(arg("v")); if (!has("i") || !has("v")) return R(400, "Missing i or v"); if (i < 1 || i > 11) return R(400, "i must be 1..11"); if (v !== 0 && v !== 1) return R(400, "v must be 0 or 1"); noteFeedback(i, v); return ok(sendAssignedAction(E.cmdKey[i], v)); }
+    case "/cmdbar/assign": { if (!has("i") || !has("label") || !has("key")) return R(400, "Missing i, label or key"); const i = toInt(arg("i")), l = arg("label").trim(), k = arg("key").trim(); if (i < 1 || i > 11) return R(400, "i must be 1..11"); if (!l || l.length > 23) return R(400, "Bad label"); if (!k || k.length > 31) return R(400, "Bad key"); E.cmdLabel[i] = l; E.cmdKey[i] = k; saveCmdBar(); return R(200, "OK"); }
+    case "/macro/fire": { if (!has("i")) return R(400, "Missing i"); const i = toInt(arg("i")); if (i < 1 || i > 20) return R(400, "i must be 1..20"); return ok(sendEos("/eos/macro/fire", [iA(E.macro[i] || i)])); }
+    case "/macro/assign": { if (!has("i") || !has("n")) return R(400, "Missing i or n"); const i = toInt(arg("i")), n = toInt(arg("n")); if (i < 1 || i > 20) return R(400, "i must be 1..20"); if (n < 1 || n > 65535) return R(400, "n must be 1..65535"); E.macro[i] = n; saveMacros(); return R(200, "OK"); }
+    case "/macro/reset": { if (has("i")) { const i = toInt(arg("i")); if (i < 1 || i > 20) return R(400, "i must be 1..20"); E.macro[i] = i; } else for (let i = 1; i <= 20; i++) E.macro[i] = i; saveMacros(); return R(200, "OK"); }
+    case "/fader": { if (!has("i")) return R(400, "Missing i"); if (!has("v")) return R(400, "Missing v"); const i = toInt(arg("i")); if (i < 1 || i > 10) return R(400, "i out of range"); let { rmin, rmax } = E.faders[i]; if (rmax === rmin) rmax = rmin + 1; const v = clamp(parseFloat(arg("v")) || 0, Math.min(rmin, rmax), Math.max(rmin, rmax)); return ok(sendEos("/eos/fader/1/" + i, [fA(clamp((v - rmin) / (rmax - rmin), 0, 1))])); }
+    case "/faderpage": { if (!has("d")) return R(400, "Missing d"); const d = toInt(arg("d")); if (d !== 1 && d !== -1) return R(400, "d must be -1 or 1"); return ok(sendEos("/eos/fader/1/page/" + d, [])); }
+    case "/fs8mode": { if (!has("mode")) return R(400, "missing mode"); const m = arg("mode"); if (m === "faders") { E.fs8Mode = 0; E.fs8Tab = 2; } else if (m === "wheels") { E.fs8Mode = 1; E.fs8Tab = 1; } else if (m === "custom") E.fs8Mode = 2; return R(200, "OK"); }
+    case "/fs8filter": { if (!has("group")) return R(400, "missing group"); E.fs8Group = clamp(toInt(arg("group")), 0, 5); return R(200, "OK"); }
+  }
+  return R(404, "Not found: " + u.pathname);
+}
+window.EOS_HTTP = function (url) {
+  if (!SIM.online()) return Promise.reject(new TypeError("Failed to fetch"));
+  return new Promise(res => setTimeout(() => { const [c, b, t] = http(String(url)); renderAllSoon(); res(new Response(c === 204 ? null : b, { status: c, headers: { "Content-Type": t } })); }, 8));
+};
+window.simPrompt = (m, d) => new Promise(r => web.prompt(String(m), d, r));
+window.web = web;
+
+/* ---------- pages : la page d'origine dans un cadre ---------- */
+const SHIM = '<script>(function(){var P=parent;window.SIM_HOST=P.web.host();window.fetch=function(u){return P.EOS_HTTP(String(u));};window.alert=function(m){P.web.alert(String(m));};'
+  + 'window.simConfirm=function(m){return new Promise(function(r){P.web.confirm(String(m),function(){r(true)},function(){r(false)});});};window.simPrompt=P.simPrompt;'
+  + 'document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest("a[href]");if(!a)return;var h=a.getAttribute("href");if(h.charAt(0)=="#")return;e.preventDefault();e.stopPropagation();var oc=a.getAttribute("onclick")||"";var m=/confirm\\(\'([^\']*)\'\\)/.exec(oc);if(m){P.web.confirm(m[1],function(){P.web.go(h);});}else P.web.go(h);},true);'
+  + 'document.addEventListener("submit",function(e){e.preventDefault();var f=e.target;var q=new URLSearchParams(new FormData(f)).toString();P.web.go((f.getAttribute("action")||"/")+"?"+q);},true);})();<\/script>';
+let frameHtml = "";
+function framePage(html) { frameHtml = html.replace(/<head>/i, "<head>" + SHIM); if (frameHtml === html) frameHtml = SHIM + html; return '<div class="esp frame"><iframe id="appFrame" title="Interface de l\'appareil"></iframe></div>'; }
+function setupPage() {
+  let h = PAGE_NETWORK.replace("EOS_CARD_HTML", E.wifiApMode ? apCard() : PAGE_EOS_IP_FORM);
+  const map = { MODE_WIFI: E.wifiApMode ? "AP local EOS_WHEELS" : "WiFiManager / client WiFi", VERSION_TXT: VERSION, HOSTNAME_TXT: HOSTNAME, OSCNAME_TXT: DEVICE_NAME, AP_SSID_TXT: AP_SSID, AP_PASS_TXT: AP_PASS, AP_IP_TXT: E.wifiApMode ? SIM.AP_IP : "0.0.0.0", STA_IP_TXT: E.wifiApMode ? "0.0.0.0" : SIM.STA_IP, SENDERR_TXT: String(E.sendErrors), WIFI_MODE_PIN: "D6", EOS_IP_TXT: E.eosConfiguredIP,
+    EOS_IP_NOTE: E.eosConfiguredIP ? "Mode client WiFi : connexion à cette adresse." : "Mode client WiFi : renseigner l'IP EOS, aucune connexion possible sans elle." };
+  for (const k in map) h = h.split(k).join(map[k]);
+  return h + PAGE_SETUP_HELP;
+}
+function apCard() {
+  const st = stations();
+  let h = '<div class="card"><h2>Appareils connectés au WiFi ' + AP_SSID + "</h2>";
+  if (!st.length) h += "<p>Aucun appareil connecté.</p>";
+  else h += '<table class="st"><tr><th>#</th><th>IP</th><th>MAC</th><th></th></tr>' + st.map((ip, i) => "<tr><td>" + (i + 1) + "</td><td><code>" + ip + "</code></td><td><code>" + (ip === PHONE_AP ? "5C:3A:45:91:0E:22" : "A4:83:E7:1B:66:04") + "</code></td><td>" + (ip === E.eosHostIP ? (E.connected ? '<span class="tag ok">EOS connecté</span> ' : '<span class="tag">dernier EOS</span> ') : "") + (ip === PHONE_AP ? '<span class="tag">cet appareil</span>' : "") + "</td></tr>").join("") + "</table>";
+  return h + '<p class="small">' + st.length + ' / 8 appareils. EOS est recherché automatiquement parmi eux (connexion OSC TCP 3032) : aucune IP à saisir en mode AP.</p><a class="btn" href="/setup">Rafraîchir</a></div>';
+}
+const darkMsg = (t, body) => "<html><body style='font-family:Arial;background:#111;color:#eee'><h1>" + t + "</h1>" + body + "</body></html>";
+const PAGES = {};
+PAGES["/"] = () => framePage(PAGE_ROOT);
+PAGES["/setup"] = PAGES["/network"] = PAGES["/wifi"] = () => framePage(setupPage());
+PAGES["/setup/save"] = PAGES["/network/save"] = (path) => {
+  const ip = (new URL(path, "http://x").searchParams.get("eosip") || "").trim();
+  if (ip !== "" && !validIP(ip)) return framePage(darkMsg("IP EOS invalide", "<p>Format attendu : 192.168.1.50</p><p><a href='/setup'>Retour</a></p>"));
+  setEosIP(ip); return framePage(darkMsg("IP EOS enregistree", "<p><a href='/setup'>Retour Setup</a> - <a href='/'>Interface EOS</a></p>"));
+};
+PAGES["/setup/reset"] = PAGES["/network/reset"] = PAGES["/wifi/reset"] = () => { SIM.wifiCreds = null; SIM.save(); return framePage(darkMsg("WiFiManager reset", "<p>Identifiants WiFi effacés.</p><p><a href='/setup'>Retour</a> - <a href='/setup/restart'>Redémarrer</a></p>")); };
+PAGES["/setup/restart"] = PAGES["/network/restart"] = PAGES["/wifi/restart"] = () => { setTimeout(() => SIM.reboot(900), 250); return framePage(darkMsg("Redémarrage...", "")); };
+DEVICE.pages = PAGES;
+DEVICE.afterRender = function () { const f = $("appFrame"); if (f) f.srcdoc = frameHtml; };
+DEVICE.acts = {};
+
+/* ---------- démarrage (setup) ---------- */
+DEVICE.boot = function () {
+  E = freshApp(); EOS.conn = false;
+  const ip = SIM.fs.read("/eos_ip.txt"); if (ip !== undefined) { const t = ip.split("\n")[0].trim(); if (validIP(t)) E.eosConfiguredIP = t; }
+  const cb = SIM.fs.read("/cmdbar_keys.txt"); if (cb !== undefined) cb.split("\n").slice(0, 11).forEach((l, k) => { l = l.trim(); const s = l.indexOf("|"); if (s > 0) { const a = l.slice(0, s).trim(), b = l.slice(s + 1).trim(); if (a && b) { E.cmdLabel[k + 1] = a.slice(0, 23); E.cmdKey[k + 1] = b.slice(0, 31); } } });
+  const mf = SIM.fs.read("/macro_fire.txt"); if (mf !== undefined) mf.split("\n").slice(0, 20).forEach((l, k) => { const n = toInt(l); if (n > 0 && n <= 65535) E.macro[k + 1] = n; });
+  E.wifiApMode = SIM.extra.switchAP !== false;
+  SIM.serial("EOS Server App " + VERSION + " · " + DEVICE_NAME);
+  if (E.wifiApMode) { SIM.mode = "AP"; SIM.serial("Mode AP local : " + AP_SSID + " / " + AP_PASS + " · " + SIM.AP_IP); }
+  else { if (!SIM.autoConnect(CONFIG_AP_SSID)) return; SIM.serial("WiFi client : " + SIM.STA_IP); }
+  E.helloAt = msNow() + 50 + rnd(1950);
+  SIM.every(loopTick, 50);
+};
+DEVICE.onPowerOff = () => dropConnection();
+DEVICE.apSSID = () => AP_SSID; DEVICE.apPass = AP_PASS; DEVICE.portalPass = AP_PASS;
+
+/* ---------- panneaux ---------- */
+function renderEos() {
+  const sel = new Set(EOS.sel); let ch = "";
+  for (let c = 1; c <= 20; c++) ch += '<div class="ch' + (sel.has(c) ? " sel" : "") + '">' + c + "<b>" + Math.round(eosVal(c, "Intens")) + "</b></div>";
+  $("eosPanel").innerHTML = '<div class="row" style="justify-content:space-between;margin-bottom:6px"><span>' + (EOS.on ? (EOS.conn ? "● connectée à l'appli" : "○ en attente de l'appli") : "éteinte") + "</span><span>faders page " + EOS.page + "</span></div>"
+    + '<div class="cmd">LIVE: Cmd: ' + esc(EOS.cmd) + '</div><div class="chans">' + ch + '</div><div class="eoslog">' + EOS.log.map(esc).join("<br>") + "</div>";
+  $("eosPower").textContent = EOS.on ? "Éteindre Eos" : "Allumer Eos";
+  $("eosWhere").textContent = E && E.wifiApMode ? "Nomad sur EOS_WHEELS : " + EOS_IP_AP : "Nomad sur Régie : " + EOS_IP_STA + (E && E.eosConfiguredIP !== EOS_IP_STA ? " (à saisir dans Setup)" : "");
+}
+DEVICE.flux = { eos: { label: "vers Eos (TCP)", color: "var(--f-dev)", on: true }, broadcast: { label: "broadcast", color: "var(--f-broadcast)", on: true }, in: { label: "entrant", color: "var(--f-in)", on: true } };
+DEVICE.storeKey = "eos-sim-v1";
+DEVICE.emptyLog = "Aucun message pour l'instant.";
+DEVICE.chips = ["/left/1 3", "/right/1 -2", "/left/2 5", "/push/2 1", "/push/1 1", "/push/8 1", "/left/1 10", "/push/7 1", "/key/1 1", "/key/1 0", "/network/ip 192.168.1.20", "/helloworld", "/POOL_REQUEST"];
+DEVICE.fileRoles = p => p === "/eos_ip.txt" ? ["IP EOS (mode client)"] : p === "/macro_fire.txt" ? Array.from({ length: 20 }, (_, i) => "MFire " + (i + 1) + " → n° de macro") : p === "/cmdbar_keys.txt" ? Array.from({ length: 11 }, (_, i) => "/key/" + (i + 1) + " : libellé|touche") : [];
+DEVICE.render = function () {
+  if (!E) return;
+  $("swAP").setAttribute("aria-pressed", SIM.extra.switchAP !== false ? "true" : "false"); $("swSTA").setAttribute("aria-pressed", SIM.extra.switchAP === false ? "true" : "false");
+  $("chipInfo").innerHTML = "ESP8266 · " + VERSION + "<br>HTTP 80 · UDP 8888/8889<br>TCP → Eos 3032";
+  $("stateLine").textContent = !SIM.power ? "hors tension" : SIM.mode === "PORTAL" ? "portail EOS_WHEELS_CONFIG" : SIM.ip() + (E.connected ? " · Eos " + E.eosHostIP : " · recherche d'Eos…");
+  $("devInfo").innerHTML = "<dt>Wi-Fi</dt><dd>" + (!SIM.power ? '<span class="pill off">éteint</span>' : SIM.mode === "AP" ? '<span class="pill warn">AP EOS_WHEELS</span>' : SIM.mode === "PORTAL" ? '<span class="pill warn">portail EOS_WHEELS_CONFIG</span>' : '<span class="pill on">client « ' + esc(SIM.wifiCreds.ssid) + " »</span>") + "</dd>"
+    + "<dt>DEVICE_NAME</dt><dd>" + DEVICE_NAME + "</dd><dt>Firmware</dt><dd>" + VERSION + "</dd><dt>Eos</dt><dd>" + (E.connected ? '<span class="pill on">connecté ' + E.eosHostIP + "</span>" : '<span class="pill off">non connecté</span>') + "</dd>"
+    + "<dt>IP EOS (Setup)</dt><dd>" + (E.eosConfiguredIP || "—") + "</dd><dt>Encodeurs FS8</dt><dd>" + ["faders", "wheels", "custom"][E.fs8Mode] + (E.fs8Mode === 1 ? " · filtre " + E.fs8Group : " · page " + E.fs8Page) + "</dd>";
+  renderEos();
+};
+DEVICE.init = function () {
+  $("swAP").onclick = () => { SIM.extra.switchAP = true; SIM.save(); renderAll(); };
+  $("swSTA").onclick = () => { SIM.extra.switchAP = false; SIM.save(); renderAll(); };
+  $("eosPower").onclick = () => { EOS.on = !EOS.on; if (!EOS.on) dropConnection(); renderAll(); };
+};
+
+initCommon();
+</script>
+</body>
+</html>

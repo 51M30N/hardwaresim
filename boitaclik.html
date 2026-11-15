@@ -1,0 +1,1117 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulateur BOITACLIK</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Établi de régie : boîtier à gauche, son interface web au centre, le réseau à droite */
+  --bg: #e4e7ea;
+  --panel: #f7f8f9;
+  --ink: #1b2026;
+  --muted: #5d6670;
+  --line: #c9ced4;
+  --accent: #1f56c8;
+  --housing: #2c3136;
+  --esp-yellow: #f8ff00;
+  --f-isole: #1f56c8;
+  --f-control: #7a3fc4;
+  --f-groupe: #c46a12;
+  --f-broadcast: #0d8577;
+  --f-in: #5d6670;
+  --err: #b3261e;
+  --font-display: "IBM Plex Sans Condensed", "Arial Narrow", sans-serif;
+  --font-body: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.45; }
+button, input, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+header.top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; padding: 16px 20px 6px; }
+header.top h1 { font-family: var(--font-display); font-size: 26px; margin: 0; letter-spacing: .01em; text-wrap: balance; }
+header.top .sub { color: var(--muted); font-size: 14px; }
+.hints { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 0 20px 12px; color: var(--muted); font-size: 13px; }
+.hints kbd { font-family: var(--font-mono); font-size: 12px; background: var(--panel); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; color: var(--ink); }
+
+main.bench { display: grid; gap: 16px; padding: 0 20px 24px; grid-template-columns: minmax(280px, 330px) minmax(320px, 400px) minmax(360px, 1fr); align-items: start; }
+@media (max-width: 1180px) { main.bench { grid-template-columns: minmax(280px, 1fr) minmax(320px, 1fr); } .col-osc { grid-column: 1 / -1; } }
+@media (max-width: 720px) { main.bench { grid-template-columns: 1fr; padding: 0 16px 24px; } header.top, .hints { padding-left: 16px; padding-right: 16px; } }
+
+.col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+.card h2 { font-family: var(--font-display); font-size: 17px; margin: 0 0 10px; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.card h2 small { font-family: var(--font-body); font-weight: 400; font-size: 12px; color: var(--muted); }
+
+/* ---------- Boîtier ---------- */
+.housing { background: linear-gradient(160deg, #363c42, var(--housing) 60%); border-radius: 22px; padding: 18px 14px 16px; color: #e8ecef; box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 6px 14px rgba(0,0,0,.18); position: relative; }
+.housing .brand { font-family: var(--font-display); letter-spacing: .22em; font-size: 12px; color: #aab3bb; text-align: center; margin-bottom: 14px; }
+.housing.off .controls { opacity: .45; }
+.controls { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; }
+.enc { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.knob { width: 86px; height: 86px; border-radius: 50%; border: none; cursor: pointer; position: relative; touch-action: none;
+  background: radial-gradient(circle at 38% 32%, #6b747c, #2a2f34 70%); box-shadow: 0 4px 0 #1a1d20, 0 6px 10px rgba(0,0,0,.35), inset 0 0 0 3px #1f2327; }
+.knob .notch { position: absolute; left: 50%; top: 7px; width: 4px; height: 18px; margin-left: -2px; border-radius: 2px; background: #e8ecef; }
+.knob .grip { position: absolute; inset: 0; border-radius: 50%; transition: transform .08s ease-out; }
+.knob.pressed { transform: translateY(3px); box-shadow: 0 1px 0 #1a1d20, 0 2px 4px rgba(0,0,0,.35), inset 0 0 0 3px #1f2327; }
+.rot { display: flex; gap: 6px; }
+.rot button { background: #444b52; border: 1px solid #586068; color: #e8ecef; border-radius: 6px; padding: 3px 9px; font-size: 13px; cursor: pointer; }
+.rot button:active { background: #586068; }
+.central { width: 62px; height: 62px; border-radius: 50%; border: none; cursor: pointer; touch-action: none;
+  background: radial-gradient(circle at 40% 35%, #f3f5f6, #b9c0c6 75%); box-shadow: 0 4px 0 #7e868d, 0 6px 10px rgba(0,0,0,.35); }
+.central.pressed { transform: translateY(3px); box-shadow: 0 1px 0 #7e868d, 0 2px 4px rgba(0,0,0,.35); }
+.lbl { font-size: 11px; color: #aab3bb; text-align: center; font-family: var(--font-mono); }
+.inputs { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-top: 14px; }
+.inputs div { text-align: center; font-family: var(--font-mono); font-size: 11px; color: #aab3bb; }
+.inputs span { display: block; margin: 0 auto 2px; width: 12px; height: 12px; border-radius: 50%; background: #59626a; }
+.inputs span.low { background: var(--esp-yellow); box-shadow: 0 0 6px rgba(248,255,0,.6); }
+.housing .state-line { margin-top: 12px; font-family: var(--font-mono); font-size: 12px; color: #c9d0d6; text-align: center; min-height: 18px; }
+
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; font-size: 13px; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; font-family: var(--font-mono); font-size: 12.5px; overflow-wrap: anywhere; }
+.pill { display: inline-block; font-size: 11.5px; font-family: var(--font-mono); padding: 1px 7px; border-radius: 99px; border: 1px solid currentColor; }
+.pill.on { color: var(--f-broadcast); } .pill.off { color: var(--muted); } .pill.warn { color: var(--f-groupe); }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.btn { background: var(--accent); color: #fff; border: 1px solid var(--accent); border-radius: 6px; padding: 6px 12px; cursor: pointer; font-size: 14px; }
+.btn.ghost { background: transparent; color: var(--accent); }
+.btn.danger { background: transparent; color: var(--err); border-color: var(--err); }
+.btn:disabled { opacity: .5; cursor: default; }
+label.check { display: flex; gap: 8px; align-items: flex-start; font-size: 13.5px; }
+label.check input { margin-top: 3px; }
+.note { font-size: 12.5px; color: var(--muted); margin: 8px 0 0; }
+
+/* ---------- Téléphone / interface web ---------- */
+.phone { background: #15181b; border-radius: 30px; padding: 12px 10px 14px; box-shadow: 0 8px 18px rgba(0,0,0,.2); }
+.addr { display: flex; align-items: center; gap: 6px; background: #2a2f34; color: #d8dde2; border-radius: 10px; padding: 5px 8px; font-family: var(--font-mono); font-size: 12px; margin-bottom: 8px; }
+.addr button { background: none; border: none; color: #d8dde2; cursor: pointer; padding: 0 4px; font-size: 14px; }
+.addr .url { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.screen { position: relative; border-radius: 14px; overflow: hidden; height: 600px; background: #fff; }
+.screen .scroll { position: absolute; inset: 0; overflow-y: auto; }
+.phone-caption { color: #9aa3ab; font-size: 12px; text-align: center; margin-top: 8px; }
+
+/* Copie du style du firmware (HTML_HeadAndStyle), réduite à 62 % pour l'écran du téléphone */
+.esp { font-family: Arial, sans-serif; text-align: center; background-color: #f8ff00; font-size: 15.5px; min-height: 600px; padding: 1px 8px 12px; color: #000; line-height: 1.25; }
+.esp h1 { font-size: 24px; margin: 14px 0; font-weight: bold; }
+.esp .menu { margin-top: 15px; }
+.esp .menu button { padding: 9px 18px; margin: 6px 6px 15px 6px; font-size: 15.5px; }
+.esp .butonFonction button { padding: 9px 15px; margin: 6px 6px 12px 6px; font-size: 15.5px; }
+.esp button { background: #efefef; border: 1px solid #767676; border-radius: 3px; cursor: pointer; color: #000; }
+.esp button:active { background: #dcdcdc; }
+.esp form { margin: 12px auto; padding: 12px; max-width: 800px; width: 100%; background: #efefef; border-radius: 18px; box-shadow: 0 4px 6px rgba(0,0,0,.1); }
+.esp select, .esp input { display: block; margin: 6px 0; font-size: 15.5px; background: #f8ffee; padding: 6px; width: 100%; border: 1px solid #ccc; border-radius: 5px; color: #000; }
+.esp input[type=file] { background: #fff; }
+.esp label { display: block; margin: 6px 0; font-size: 15.5px; }
+.esp hr { border: none; border-top: 1px solid #999; margin: 8px 0; }
+.esp code { font-size: 11px; }
+.esp .small { font-size: 9px; color: #333; margin: 6px auto; }
+.esp.plain { background: #fff; text-align: left; font-family: "Times New Roman", serif; padding: 10px; }
+.esp.portal { background: #fff; font-family: verdana, sans-serif; }
+.esp.portal h1, .esp.portal h3 { font-weight: normal; }
+.esp.portal button.wm { background: #1fa3ec; color: #fff; border: 0; border-radius: 4px; width: 100%; padding: 9px; font-size: 15px; margin: 6px 0; }
+.esp.portal .net { display: block; text-align: left; color: #1fa3ec; text-decoration: none; padding: 4px 0; cursor: pointer; background: none; border: none; font-size: 15px; }
+.esp.dead { background: #f1f1f1; color: #555; font-family: var(--font-body); padding: 40px 18px; }
+.esp.dead h1 { font-size: 18px; }
+
+/* Fausse boîte alert() du navigateur */
+.dlg-back { position: absolute; inset: 0; background: rgba(0,0,0,.35); display: flex; align-items: flex-start; justify-content: center; padding-top: 70px; z-index: 5; }
+.dlg { background: #fff; border-radius: 12px; width: 86%; padding: 16px 16px 12px; box-shadow: 0 8px 24px rgba(0,0,0,.3); font-family: var(--font-body); font-size: 14px; text-align: left; }
+.dlg .from { font-weight: 600; margin-bottom: 8px; font-size: 13px; }
+.dlg .act { text-align: right; margin-top: 12px; }
+.dlg .act button { background: var(--accent); color: #fff; border: none; border-radius: 99px; padding: 5px 18px; cursor: pointer; }
+.dlg pre { max-height: 300px; overflow: auto; background: #f3f4f6; border-radius: 6px; padding: 8px; font-size: 11.5px; font-family: var(--font-mono); }
+
+/* ---------- OSC ---------- */
+.tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); margin: -4px -14px 12px; padding: 0 10px; }
+.tabs button { background: none; border: none; border-bottom: 2px solid transparent; padding: 7px 10px; cursor: pointer; color: var(--muted); font-weight: 500; }
+.tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+.tabs .count { font-family: var(--font-mono); font-size: 11px; color: var(--muted); margin-left: 3px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 12.5px; margin-bottom: 8px; }
+.legend label { display: flex; align-items: center; gap: 5px; }
+.dot { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
+.log { height: 470px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; background: #fff; font-family: var(--font-mono); font-size: 12px; }
+.log table { border-collapse: collapse; width: 100%; }
+.log td { padding: 4px 8px; border-bottom: 1px solid #eef0f2; vertical-align: top; }
+.log td.t { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.log td.f { white-space: nowrap; }
+.log td.f span { display: inline-block; padding: 0 6px; border-radius: 4px; color: #fff; font-size: 11px; }
+.log td.d { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.log td.a { overflow-wrap: anywhere; }
+.log .args { color: var(--muted); }
+.log .args b { color: var(--ink); font-weight: 600; }
+.log .args i { font-style: normal; font-size: 10px; color: var(--f-groupe); margin-right: 1px; }
+.log .empty { padding: 30px; text-align: center; color: var(--muted); font-family: var(--font-body); }
+.log tr.lost td { color: var(--err); }
+.serial { height: 470px; overflow: auto; border-radius: 8px; background: #101418; color: #cfe3cf; font-family: var(--font-mono); font-size: 12px; padding: 8px 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.sendbox { display: flex; gap: 8px; }
+.sendbox input { flex: 1; min-width: 0; font-family: var(--font-mono); font-size: 13px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.chips button { font-family: var(--font-mono); font-size: 11.5px; background: #fff; border: 1px solid var(--line); border-radius: 99px; padding: 3px 9px; cursor: pointer; }
+.chips button:hover { border-color: var(--accent); color: var(--accent); }
+.from-line { font-size: 12.5px; color: var(--muted); margin: 0 0 8px; }
+.files { width: 100%; border-collapse: collapse; font-size: 13px; }
+.files th { text-align: left; font-weight: 500; color: var(--muted); border-bottom: 1px solid var(--line); padding: 4px 6px; font-size: 12px; }
+.files td { padding: 5px 6px; border-bottom: 1px solid #e3e6e9; font-family: var(--font-mono); font-size: 12.5px; }
+.files td.n { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+.files button { font-size: 12px; background: none; border: 1px solid var(--line); border-radius: 5px; padding: 1px 7px; cursor: pointer; }
+.fileview { margin-top: 10px; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-family: var(--font-mono); font-size: 12px; white-space: pre; overflow: auto; max-height: 260px; }
+.fileview ol { margin: 0; padding-left: 34px; } .fileview li::marker { color: var(--muted); }
+.fileview .why { color: var(--muted); font-family: var(--font-body); white-space: normal; }
+.assign-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.assign-table th, .assign-table td { text-align: left; padding: 4px 6px; border-bottom: 1px solid #e3e6e9; vertical-align: top; }
+.assign-table th { color: var(--muted); font-weight: 500; font-size: 12px; }
+.assign-table td { font-family: var(--font-mono); overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: reduce) { .knob .grip { transition: none; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Simulateur BOITACLIK</h1>
+  <span class="sub">Firmware 5b05 reproduit dans le navigateur : boutons, encodeurs, interface web, mémoires flash et OSC.</span>
+</header>
+<div class="hints" aria-label="Raccourcis clavier">
+  <span>Rotatif 1 : <kbd>Q</kbd> moins · <kbd>D</kbd> plus · <kbd>S</kbd> push</span>
+  <span>Central : <kbd>Espace</kbd></span>
+  <span>Rotatif 2 : <kbd>J</kbd> moins · <kbd>L</kbd> plus · <kbd>K</kbd> push</span>
+  <span>Molette sur un rotatif pour tourner ; tourner vite déclenche l'inertie.</span>
+</div>
+
+<main class="bench">
+  <!-- ===== Colonne 1 : boîtier ===== -->
+  <section class="col" aria-label="Boîtier">
+    <div class="housing" id="housing">
+      <div class="brand">BOITACLIK</div>
+      <div class="controls">
+        <div class="enc">
+          <button class="knob" id="knob1" aria-label="Rotatif 1 : cliquer pour push, molette pour tourner"><span class="grip" id="grip1"><span class="notch"></span></span></button>
+          <div class="rot"><button id="e1m" aria-label="Rotatif 1 moins">◀</button><button id="e1p" aria-label="Rotatif 1 plus">▶</button></div>
+          <div class="lbl">1·2 · push 3</div>
+        </div>
+        <div class="enc">
+          <button class="central" id="btnC" aria-label="Bouton central"></button>
+          <div class="lbl">central 4</div>
+        </div>
+        <div class="enc">
+          <button class="knob" id="knob2" aria-label="Rotatif 2 : cliquer pour push, molette pour tourner"><span class="grip" id="grip2"><span class="notch"></span></span></button>
+          <div class="rot"><button id="e2m" aria-label="Rotatif 2 moins">◀</button><button id="e2p" aria-label="Rotatif 2 plus">▶</button></div>
+          <div class="lbl">push 5 · 6·7</div>
+        </div>
+      </div>
+      <div class="inputs" id="inputs" aria-label="État des 7 entrées (allumée = contact fermé, niveau bas)"></div>
+      <div class="state-line" id="stateLine"></div>
+    </div>
+
+    <div class="card">
+      <h2>Alimentation et Wi-Fi <small>vue schématique</small></h2>
+      <dl class="kv" id="devInfo"></dl>
+      <div class="row" style="margin-top:12px">
+        <button class="btn" id="reboot">Redémarrer</button>
+        <button class="btn ghost" id="powerOff">Éteindre</button>
+      </div>
+      <label class="check" style="margin-top:10px"><input type="checkbox" id="holdCentral"> <span>Maintenir le bouton central pendant le démarrage (mode AP local <span id="apName">BOITACLIK-AP</span>)</span></label>
+      <p class="note">La mémoire vive (assignations, réseau) repart des valeurs d'usine à chaque démarrage ; seul le fichier <code>bootfile</code> est rechargé.</p>
+    </div>
+
+    <div class="card">
+      <h2>Assignations en mémoire vive <small>/memory/printState</small></h2>
+      <table class="assign-table" id="assignTable"></table>
+    </div>
+  </section>
+
+  <!-- ===== Colonne 2 : interface web ===== -->
+  <section class="col" aria-label="Interface web du boîtier">
+    <div class="phone">
+      <div class="addr"><button id="navBack" aria-label="Page précédente">‹</button><span class="url" id="url"></span><button id="navReload" aria-label="Recharger la page">↻</button></div>
+      <div class="screen"><div class="scroll" id="espScroll"><div id="espView"></div></div><div id="dlgHost"></div></div>
+      <div class="phone-caption" id="phoneCaption"></div>
+    </div>
+  </section>
+
+  <!-- ===== Colonne 3 : OSC ===== -->
+  <section class="col col-osc" aria-label="Réseau OSC">
+    <div class="card">
+      <h2>Envoyer de l'OSC au boîtier <small>UDP 8888</small></h2>
+      <p class="from-line" id="fromLine"></p>
+      
+      <form class="sendbox" id="sendForm">
+        <input id="oscInput" autocomplete="off" spellcheck="false" aria-label="Message OSC à envoyer" placeholder="/memory/recall MyMemory">
+        <button class="btn" type="submit">Envoyer</button>
+      </form>
+      <div class="chips" id="chips"></div>
+    </div>
+    <div class="card">
+      <div class="tabs" role="tablist">
+        <button role="tab" aria-selected="true" data-tab="mon">Moniteur OSC<span class="count" id="cntMon"></span></button>
+        <button role="tab" aria-selected="false" data-tab="ser">Moniteur série</button>
+        <button role="tab" aria-selected="false" data-tab="fs">Mémoire flash<span class="count" id="cntFs"></span></button>
+      </div>
+      <div data-panel="mon">
+        <div class="legend" id="legend"></div>
+        <div class="log" id="log"></div>
+        <div class="row" style="margin-top:8px"><button class="btn ghost" id="clearLog">Vider le moniteur</button><span class="note" style="margin:0">Le plus récent en haut. Les destinations sont celles du firmware (IP_CIBLE / OUT_PORT).</span></div>
+      </div>
+      <div data-panel="ser" hidden>
+        <div class="serial" id="serial"></div>
+        <div class="row" style="margin-top:8px"><button class="btn ghost" id="clearSerial">Vider</button><span class="note" style="margin:0">Ce que le boîtier écrit sur son port USB à 115 200 bauds (printFile, list…).</span></div>
+      </div>
+      <div data-panel="fs" hidden>
+        <table class="files" id="files"></table>
+        <div id="fileView"></div>
+        <div class="row" style="margin-top:12px"><button class="btn danger" id="wipeFlash">Effacer toute la flash</button><span class="note" style="margin:0">Remet le boîtier à neuf (mémoires, bootfile, hostname, identifiants Wi-Fi). Conservé dans ce navigateur.</span></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+"use strict";
+/* =====================================================================
+   Simulateur du firmware BOITACLIK 5b05 (BOITACLIK).
+   Les noms reprennent ceux du code : messageOSC_btn_tab, chargumentOSC_tab,
+   intgumentOSC_tab, boolgumentOSC_tab, IP_CIBLE, OUT_PORT, STATE_IPPORT.
+   ===================================================================== */
+const VERSION = "5b05";
+const DEFAULT_HOSTNAME = "BOITACLIK";
+const PREFIX = "/CTRL/";
+let localPort = 8888;              // remplacé par le port du relais en réseau réel (version dist-osc)
+const SPIFFS_PATH_MAX = 31;
+let STA_IP = "192.168.1.42";       // remplacé par l'IP de l'ordinateur en réseau réel
+const AP_IP = "192.168.4.1";
+const PC_IP = "192.168.1.10";
+const MSG_BACK = ["/ec11/1/moins", "/ec11/1/plus", "/ec11/1/push", "/central/push", "/ec11/2/push", "/ec11/2/moins", "/ec11/2/plus"];
+const premierMenuChoices = ["rotatif/1/moins", "rotatif/1/plus", "rotatif/1/push", "central/push", "rotatif/2/push", "rotatif/2/moins", "rotatif/2/plus"];
+const secondMenuChoices = [
+  ["Arg[String]", "Arg[Int]", "localPreset", "nope", "nope"],
+  ["Arg[String]", "Arg[Int]", "localPreset", "nope", "nope"],
+  ["Arg[String]", "Arg[Int]", "localPreset", "flash", "hold"],
+  ["Arg[String]", "Arg[Int]", "localPreset", "flash", "hold"],
+  ["Arg[String]", "Arg[Int]", "localPreset", "flash", "hold"],
+  ["Arg[String]", "Arg[Int]", "localPreset", "nope", "nope"],
+  ["Arg[String]", "Arg[Int]", "localPreset", "nope", "nope"]
+];
+const MODE_NAMES = ["String", "Int", "localPreset", "flash", "hold"];
+const link = [0, 2, 1, 0, 0, 0, 7, 6];
+
+/* ---------- Mémoire flash (SPIFFS) persistée dans le navigateur ---------- */
+const STORE_KEY = "boitaclik-sim-v1";
+let flash = new Map();          // chemin -> contenu (lignes terminées par \r\n, comme file.println)
+let wifiCreds = { ssid: "Régie" }; // identifiants retenus par WiFiManager (hors SPIFFS)
+function loadStore() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (raw) { const o = JSON.parse(raw); flash = new Map(o.flash || []); wifiCreds = o.wifiCreds === undefined ? { ssid: "Régie" } : o.wifiCreds; }
+  } catch (e) { /* stockage indisponible : la flash vit seulement dans la page */ }
+}
+function saveStore() {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify({ flash: [...flash], wifiCreds })); } catch (e) {}
+  renderFiles();
+}
+function fsWrite(path, content) { flash.delete(path); flash.set(path, content); saveStore(); }
+function fsRemove(path) { flash.delete(path); saveStore(); }
+function openDir(prefix) { return [...flash.keys()].filter(p => p.startsWith(prefix)); }
+// Lecture façon File.readStringUntil('\n') : "" en fin de fichier
+function reader(content) { const lines = content.split("\n"); let i = 0; return { next() { return i < lines.length ? lines[i++] : ""; } }; }
+const toInt = s => { const n = parseInt(String(s).trim(), 10); return isNaN(n) ? 0 : n; };
+
+/* ---------- État de l'appareil (mémoire vive) ---------- */
+let dev = null;
+let power = false;
+function freshState() {
+  return {
+    messageOSC_btn_tab: MSG_BACK.slice(),
+    chargumentOSC_tab: Array(8).fill("nope"),
+    intgumentOSC_tab: Array(8).fill(1),
+    boolgumentOSC_tab: Array(8).fill(1),
+    IP_CIBLE: ["255.255.255.255", "255.255.255.255", "255.255.255.255", "255.255.255.255", "127.0.0.1"],
+    OUT_PORT: [8889, 8889, 8889, 8889, localPort],
+    STATE_IPPORT: ["enable", "enable", "disable", "enable", "enable", "disable"],
+    Hostname: DEFAULT_HOSTNAME, deviceId: "", DEVICE_NAME: "",
+    mode: "OFF",            // STA | AP | PORTAL | OFF
+    prev: [1, 1, 1, 1, 1, 1, 1],
+    serie: [0, 0, 0, 0, 0, 0, 0, 0],
+    lastTick: {},
+    helloTimer: null
+  };
+}
+function rebuildIdentity() {
+  dev.deviceId = "StuART_BOITACLIK/" + dev.Hostname;
+  dev.DEVICE_NAME = PREFIX + dev.deviceId;
+}
+function myIP() { return dev.mode === "STA" ? STA_IP : AP_IP; }
+function online() { return power && (dev.mode === "STA" || dev.mode === "AP"); }
+function setChargument(i, v) { dev.chargumentOSC_tab[i] = String(v).slice(0, 99); }
+
+/* ---------- Sorties : moniteur OSC et série ---------- */
+const logRows = [];
+const FLUX = {
+  isole: { label: "isolé", color: "var(--f-isole)", on: true },
+  control: { label: "control", color: "var(--f-control)", on: true },
+  groupe: { label: "groupe", color: "var(--f-groupe)", on: true },
+  broadcast: { label: "broadcast", color: "var(--f-broadcast)", on: true },
+  in: { label: "entrant", color: "var(--f-in)", on: true }
+};
+const FLUX_OF_INDEX = ["control", "isole", "groupe", "broadcast"];
+function A(t, v) { return { t, v }; }
+function iA(v) { return A("i", v | 0); }
+function sA(v) { return A("s", String(v)); }
+function now() { const d = new Date(); return d.toLocaleTimeString("fr-FR", { hour12: false }) + "." + String(d.getMilliseconds()).padStart(3, "0"); }
+function sendOSC(idx, address, args) {
+  // idx : index de IP_CIBLE / OUT_PORT utilisé par le firmware
+  logRows.unshift({ t: now(), flux: FLUX_OF_INDEX[idx], dest: dev.IP_CIBLE[idx] + ":" + dev.OUT_PORT[idx], addr: address, args });
+  if (logRows.length > 400) logRows.length = 400;
+  
+  renderLog();
+}
+
+
+function logIn(address, args, lost) {
+  logRows.unshift({ t: now(), flux: "in", dest: (lost ? "→ " + (dev && dev.mode === "STA" ? STA_IP : "?") : "→ " + myIP()) + ":" + localPort, addr: address, args, lost });
+  renderLog();
+}
+const serialLines = [];
+function serial(s) { serialLines.push(String(s)); if (serialLines.length > 600) serialLines.splice(0, serialLines.length - 600); renderSerial(); }
+
+/* ---------- Mémoires (memory.h) ---------- */
+function fixBroadcastForAP() {
+  if (dev.mode !== "AP") return;
+  for (let i = 0; i < 4; i++) if (dev.IP_CIBLE[i] === "255.255.255.255") dev.IP_CIBLE[i] = "192.168.4.255";
+}
+function read_memory(content) {
+  if (content === undefined) return;
+  const f = reader(content);
+  for (let i = 0; i < 7; i++) dev.messageOSC_btn_tab[i] = f.next().trim();
+  for (let i = 0; i < 8; i++) dev.chargumentOSC_tab[i] = f.next().trim().slice(0, 99);
+  for (let i = 0; i < 8; i++) { dev.intgumentOSC_tab[i] = toInt(f.next()); dev.boolgumentOSC_tab[i] = toInt(f.next()); }
+  return f;
+}
+function read_network(content, f) {
+  if (content === undefined) return;
+  f = f || reader(content);
+  for (let i = 0; i < 3; i++) dev.IP_CIBLE[i] = f.next().trim().slice(0, 15);
+  for (let i = 0; i < 3; i++) dev.OUT_PORT[i] = toInt(f.next());
+  for (let i = 0; i < 3; i++) dev.STATE_IPPORT[i] = f.next().trim();
+  fixBroadcastForAP();
+  return f;
+}
+function write_memory() {
+  let s = "";
+  for (let i = 0; i < 7; i++) s += dev.messageOSC_btn_tab[i] + "\r\n";
+  for (let i = 0; i < 8; i++) s += dev.chargumentOSC_tab[i] + "\r\n";
+  for (let i = 0; i < 8; i++) s += dev.intgumentOSC_tab[i] + "\r\n" + dev.boolgumentOSC_tab[i] + "\r\n";
+  return s;
+}
+function write_network() {
+  let s = "";
+  for (let i = 0; i < 3; i++) s += ((dev.mode === "AP" && dev.IP_CIBLE[i] === "192.168.4.255") ? "255.255.255.255" : dev.IP_CIBLE[i]) + "\r\n";
+  for (let i = 0; i < 3; i++) s += dev.OUT_PORT[i] + "\r\n";
+  for (let i = 0; i < 3; i++) s += dev.STATE_IPPORT[i] + "\r\n";
+  return s;
+}
+function readBootOrFile(path, both) {
+  const c = flash.get(path);
+  if (c === undefined) return undefined;
+  if (both) { const f = read_network(c); read_memory_from(f); }
+  return c;
+}
+function read_memory_from(f) { // suite du même fichier (bootfile : réseau puis mémoire)
+  for (let i = 0; i < 7; i++) dev.messageOSC_btn_tab[i] = f.next().trim();
+  for (let i = 0; i < 8; i++) dev.chargumentOSC_tab[i] = f.next().trim().slice(0, 99);
+  for (let i = 0; i < 8; i++) { dev.intgumentOSC_tab[i] = toInt(f.next()); dev.boolgumentOSC_tab[i] = toInt(f.next()); }
+}
+function OSC_print(exists, filename, chemin, okMsg, errMsg) {
+  sendOSC(0, dev.DEVICE_NAME + chemin, [sA(exists ? filename : errMsg)]);
+}
+function read_memory_config(filename) {
+  const c = flash.get("/Memory/" + filename);
+  read_memory(c);
+  if (dev.STATE_IPPORT[0] === "enable") OSC_print(c !== undefined, filename, "/read/memory", "", "Erreur : fichier inexistant");
+  renderAll();
+}
+function write_memory_config(filename) {
+  if (filename.length === 0 || ("/Memory/" + filename).length > SPIFFS_PATH_MAX) {
+    if (dev.STATE_IPPORT[0] === "enable") sendOSC(0, "/write/memory/" + filename, [sA("Erreur : nom de mémoire vide ou trop long (23 caractères max)")]);
+    return;
+  }
+  fsWrite("/Memory/" + filename, write_memory());
+  serial("Configuration OSC enregistrée dans la mémoire flash dans le fichier " + filename);
+  if (dev.STATE_IPPORT[0] === "enable") sendOSC(0, "/write/memory/" + filename, [sA("Configuration OSC enregistrées dans la mémoire flash")]);
+}
+function read_network_config(filename) {
+  const c = flash.get("/Network/" + filename);
+  read_network(c);
+  if (dev.STATE_IPPORT[0] === "enable") OSC_print(c !== undefined, filename, "/read/network", "", "Erreur : fichier inexistant");
+  renderAll();
+}
+function write_network_config(filename) {
+  if (filename.length === 0 || ("/Network/" + filename).length > SPIFFS_PATH_MAX) {
+    if (dev.STATE_IPPORT[0] === "enable") sendOSC(0, "/write/network/" + filename, [sA("Erreur : nom de mémoire réseau vide ou trop long (22 caractères max)")]);
+    return;
+  }
+  fsWrite("/Network/" + filename, write_network());
+  serial("Configuration réseau enregistrées dans la mémoire flash dans le fichier " + filename);
+  if (dev.STATE_IPPORT[0] === "enable") sendOSC(0, "/write/network/" + filename, [sA("Configuration réseau enregistrées dans la mémoire flash")]);
+}
+function print_file(filename) {
+  const c = flash.get("/" + filename);
+  if (c === undefined) { serial("Erreur lors de l'ouverture du fichier :" + filename); return; }
+  serial("Contenu du fichier config : " + filename);
+  c.replace(/\r\n$/, "").split("\r\n").forEach(l => serial(l));
+}
+function list_files(dossier) {
+  serial("Liste des fichiers " + dossier + " :");
+  openDir("/" + dossier).forEach(p => { serial(dev.DEVICE_NAME + p); if (dev.STATE_IPPORT[0] === "enable") sendOSC(0, dev.DEVICE_NAME + p, [sA("file in memory")]); });
+}
+function delete_file(chemin, filename) {
+  const p = "/" + chemin + filename;
+  serial("Suppression du fichier :"); fsRemove(p); serial("Delete: " + p);
+  if (dev.STATE_IPPORT[0] === "enable") sendOSC(0, p, [sA(" Delete file in memory")]);
+}
+function delete_files(chemin) {
+  serial("Suppression des fichiers :");
+  openDir("/" + chemin).forEach(p => {
+    if (p === "/hostname") return;
+    fsRemove(p); serial("Delete: " + p);
+    if (dev.STATE_IPPORT[0] === "enable") sendOSC(0, p, [sA(" Delete file in memory")]);
+  });
+}
+function isValidHostname(hn) {
+  if (hn.length < 1 || hn.length > 32) return false;
+  if (hn[0] === "-" || hn[hn.length - 1] === "-") return false;
+  return /^[A-Za-z0-9-]+$/.test(hn);
+}
+const filterSpecialCharacters = s => String(s).replace(/[^A-Za-z0-9_-]/g, "");
+const isInteger = s => /^[+-]?\d+$/.test(s);
+let recall_flash_memory = false;
+function edit_autostart() {
+  if (recall_flash_memory) {
+    fsWrite("/bootfile", write_network() + write_memory());
+    serial("Configuration initiale enregistrée dans la mémoire flash dans le fichier /write/bootfile");
+    if (dev.STATE_IPPORT[0] === "enable") sendOSC(0, "/write/bootfile", [sA("Configuration initiale enregistrée dans la mémoire flash")]);
+    else sendOSC(3, "/write/bootfile", [sA("Configuration initiale enregistrées dans la mémoire flash")]);
+    serial("record");
+  } else { delete_file("", "bootfile"); serial("delete"); }
+}
+
+/* ---------- helloworld / Pool (myOSC.h) ---------- */
+function HelloWorld() {
+  clearTimeout(dev.helloTimer);
+  const d = 50 + Math.floor(Math.random() * 4950);
+  dev.helloTimer = setTimeout(() => { if (online()) sendOSC(3, dev.DEVICE_NAME + "/helloworld", [sA(myIP()), iA(localPort)]); }, d);
+}
+function PoolREQUEST() {
+  serial("Pool_Request");
+  sendOSC(3, "/Pool_REPLY", [sA(dev.DEVICE_NAME), sA("IN"), sA(myIP()), iA(localPort), sA("OUT"), sA(dev.IP_CIBLE[2]), iA(dev.OUT_PORT[2])]);
+}
+function sendReplyConfig(i) {
+  const idx = dev.STATE_IPPORT[0] === "enable" ? 0 : 3;
+  const addr = "/" + dev.deviceId + "/memory" + dev.messageOSC_btn_tab[i];
+  sendOSC(idx, addr, [dev.boolgumentOSC_tab[i] === 1 ? iA(dev.intgumentOSC_tab[i]) : sA(dev.chargumentOSC_tab[i])]);
+}
+
+/* ---------- Entrées : boutons et encodeurs (BOITACLIK.ino) ---------- */
+function accelSignedStep(encIdx, t) {
+  const last = dev.lastTick[encIdx] || 0;
+  const dt = t - last; dev.lastTick[encIdx] = t;
+  if (dt === 0 || dt > 1000) return 1;
+  if (dt <= 15) return 10; if (dt <= 20) return 9; if (dt <= 28) return 8; if (dt <= 38) return 7;
+  if (dt <= 52) return 6; if (dt <= 70) return 5; if (dt <= 95) return 4; if (dt <= 130) return 3;
+  if (dt <= 190) return 2; return 1;
+}
+function RAZ_serie(n) { dev.serie[n] = 0; dev.serie[link[n]] = 0; }
+function encoderSend(i, sign, t) {
+  const b = dev.boolgumentOSC_tab[i];
+  if (b === 1) {
+    if (dev.intgumentOSC_tab[i] === 0) sendOSC(1, dev.messageOSC_btn_tab[i], [iA(sign * accelSignedStep(i, t))]);
+    else sendOSC(1, dev.messageOSC_btn_tab[i], [iA(dev.intgumentOSC_tab[i])]);
+  } else if (b === 0) sendOSC(1, dev.messageOSC_btn_tab[i], [sA(dev.chargumentOSC_tab[i])]);
+  else if (b === 2) read_memory_config(dev.chargumentOSC_tab[i]);
+}
+function if_link_do(n, value, t) {
+  const s = dev.serie;
+  s[n] = ((s[n] << 1) + value) & 15;
+  const m = link[n];
+  s[m] = ((s[m] << 1) + dev.prev[m - 1]) & 15;
+  const k = Math.min(n, link[n]);
+  if (s[k] === 3 && s[link[k]] === 9) { RAZ_serie(k); encoderSend(k - 1, -1, t); }
+  else if (s[k] === 9 && s[link[k]] === 3) { const j = link[k]; RAZ_serie(j); encoderSend(j - 1, +1, t); }
+}
+function process_switch_change(i, state, t) {
+  if (!online()) { dev.prev[i] = state; renderInputs(); return; }
+  dev.prev[i] = state;
+  if (dev.STATE_IPPORT[1] === "enable") {
+    const b = dev.boolgumentOSC_tab[i];
+    if (link[i + 1] !== 0) if_link_do(i + 1, state, t);
+    else if (state === 0) {
+      if (b === 1 || b === 3 || b === 4) sendOSC(1, dev.messageOSC_btn_tab[i], [iA(dev.intgumentOSC_tab[i])]);
+      else if (b === 0) sendOSC(1, dev.messageOSC_btn_tab[i], [sA(dev.chargumentOSC_tab[i])]);
+      else if (b === 2) read_memory_config(dev.chargumentOSC_tab[i]);
+    } else {
+      if (b === 3) sendOSC(1, dev.messageOSC_btn_tab[i], [iA(0)]);
+      else if (b === 4) sendOSC(1, dev.chargumentOSC_tab[i], [iA(dev.intgumentOSC_tab[i])]);
+    }
+  }
+  if (dev.STATE_IPPORT[2] === "enable") sendOSC(2, dev.DEVICE_NAME + "/BUTTON", dev.prev.map(v => iA(v)));
+  renderInputs();
+}
+// Un cran d'EC11 = 4 transitions. Entrée basse en premier → « moins », entrée haute en premier → « plus »
+const rotation = [0, 0];
+function turn(enc, dir) {
+  if (!power) return;
+  const lo = enc === 1 ? 0 : 5, hi = lo + 1;
+  const first = dir < 0 ? lo : hi, second = dir < 0 ? hi : lo;
+  const t = performance.now();
+  [[first, 0], [second, 0], [first, 1], [second, 1]].forEach(([i, s]) => process_switch_change(i, s, t));
+  rotation[enc - 1] += dir * 18;
+  document.getElementById("grip" + enc).style.transform = "rotate(" + rotation[enc - 1] + "deg)";
+}
+function press(i, down) {
+  if (!power) return;
+  if (dev.prev[i] === (down ? 0 : 1)) return;
+  process_switch_change(i, down ? 0 : 1, performance.now());
+}
+
+/* ---------- Réception OSC (dispatchOSC) ---------- */
+function parseOSC(text) {
+  const toks = []; const re = /"([^"]*)"|'([^']*)'|(\S+)/g; let m;
+  while ((m = re.exec(text))) toks.push(m[1] !== undefined ? { q: m[1] } : m[2] !== undefined ? { q: m[2] } : { r: m[3] });
+  if (!toks.length || toks[0].q !== undefined || !toks[0].r.startsWith("/")) return null;
+  const args = toks.slice(1).map(t => {
+    if (t.q !== undefined) return sA(t.q);
+    if (/^[+-]?\d+$/.test(t.r)) return iA(parseInt(t.r, 10));
+    if (/^[+-]?(\d+\.\d*|\.\d+|\d+)(e[+-]?\d+)?$/i.test(t.r)) return A("f", parseFloat(t.r));
+    return sA(t.r);
+  });
+  return { address: toks[0].r, args };
+}
+const isStr = (a, i) => a[i] && a[i].t === "s";
+const isNum = (a, i) => a[i] && (a[i].t === "i" || a[i].t === "f");
+const argInt = (a, i) => a[i].t === "f" ? Math.trunc(a[i].v) : a[i].v;
+const getStr = (a, i) => isStr(a, i) ? a[i].v : null;
+function route(address, prefix) { return address === prefix ? null : address.startsWith(prefix + "/") ? address.slice(prefix.length) : undefined; }
+
+function dispatchOSC(address, args) {
+  if (address === "/POOL_REQUEST") return PoolREQUEST();
+  let r;
+  if ((r = route(address, "/assign")) !== undefined) return assignRoute(r, args);
+  if ((r = route(address, "/config")) !== undefined) return serial(r ? "/config" + r + " : commande obsolète (sans effet sur les envois)" : "Adresse OSC non reconnue après /config");
+  if ((r = route(address, "/network")) !== undefined) return networkRoute(r || "", args);
+  if ((r = route(address, "/memory")) !== undefined) return memoryRoute(r || "", args);
+  if ((r = route(address, "/master")) !== undefined) return masterRoute(r || "", args);
+  if (address === "/autostart") { recall_flash_memory = isNum(args, 0) && argInt(args, 0) === 1; return edit_autostart(); }
+  if (address === "/helloworld") return HelloWorld();
+  if (address === "/restartAP") return restartAP();
+  serial("(message ignoré : aucune route pour " + address + ")");
+}
+function assignRoute(a, args) {
+  const map = { "/1": 0, "/2": 1, "/3": 2, "/4": 3, "/5": 4, "/6": 5, "/7": 6, "/encodeur/1/2": 11, "/encodeur/6/7": 16, "/flash/3": 23, "/flash/4": 24, "/flash/5": 25, "/hold/3": 33, "/hold/4": 34, "/hold/5": 35, "/reset": 42 };
+  let sel = map[a] !== undefined ? map[a] : 7;
+  if (sel === 7) serial("Adresse OSC non reconnue après /assign");
+  if (sel >= 11 && sel <= 16) {
+    const b = sel - 11;
+    if (isStr(args, 0) && isNum(args, 1)) {
+      const v = argInt(args, 1);
+      dev.messageOSC_btn_tab[b] = dev.messageOSC_btn_tab[b + 1] = "/" + args[0].v;
+      dev.boolgumentOSC_tab[b] = dev.boolgumentOSC_tab[b + 1] = 1;
+      dev.intgumentOSC_tab[b] = -v; dev.intgumentOSC_tab[b + 1] = v;
+    }
+  } else if (sel >= 21 && sel <= 26) {
+    if (isStr(args, 0) && isNum(args, 1)) { const b = sel - 21; dev.messageOSC_btn_tab[b] = "/" + args[0].v; dev.boolgumentOSC_tab[b] = 3; dev.intgumentOSC_tab[b] = argInt(args, 1); }
+  } else if (sel >= 31 && sel <= 36) {
+    if (isStr(args, 0) && isStr(args, 1)) { const b = sel - 31; dev.messageOSC_btn_tab[b] = "/" + args[0].v; setChargument(b, "/" + args[1].v); dev.boolgumentOSC_tab[b] = 4; dev.intgumentOSC_tab[b] = 1; }
+  } else if (sel < 7) {
+    if (isStr(args, 0)) {
+      dev.boolgumentOSC_tab[sel] = 0;
+      if (args[0].v === "localPreset") { dev.boolgumentOSC_tab[sel] = 2; dev.messageOSC_btn_tab[sel] = "localPreset"; }
+      else dev.messageOSC_btn_tab[sel] = "/" + args[0].v;
+    }
+    if (args.length === 2) {
+      if (dev.boolgumentOSC_tab[sel] === 2) { if (isStr(args, 1)) setChargument(sel, args[1].v); }
+      else if (isNum(args, 1)) { dev.boolgumentOSC_tab[sel] = 1; dev.intgumentOSC_tab[sel] = argInt(args, 1); }
+      else if (isStr(args, 1)) { dev.boolgumentOSC_tab[sel] = 0; setChargument(sel, args[1].v); }
+    } else { dev.boolgumentOSC_tab[sel] = 1; dev.intgumentOSC_tab[sel] = dev.intgumentOSC_tab[7]; }
+  } else if (sel === 42) {
+    for (let i = 0; i < 7; i++) { dev.boolgumentOSC_tab[i] = dev.boolgumentOSC_tab[7]; setChargument(i, dev.chargumentOSC_tab[7]); dev.messageOSC_btn_tab[i] = MSG_BACK[i]; dev.intgumentOSC_tab[i] = dev.intgumentOSC_tab[7]; }
+  }
+  renderAll();
+}
+function setIP(i, s) { if (/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.test(s) && s.split(".").every(x => +x <= 255)) dev.IP_CIBLE[i] = s; else serial("erreur : Ecriture IP non reconnue"); }
+function nameFrom(a, cmd, args) { // nom dans l'adresse (…/recall/Nom) ou en premier argument
+  if (a.startsWith(cmd + "/")) return a.slice(cmd.length + 1);
+  return getStr(args, 0);
+}
+function networkRoute(a, args) {
+  const st = v => v === 1 ? "enable" : "disable";
+  if (a === "/ip" && isStr(args, 0)) { setIP(0, args[0].v); setIP(1, args[0].v); setIP(2, args[0].v); }
+  else if (a === "/port" && isNum(args, 0)) { dev.OUT_PORT[0] = dev.OUT_PORT[1] = dev.OUT_PORT[2] = argInt(args, 0); }
+  else if (a === "/isole/ip" && isStr(args, 0)) setIP(1, args[0].v);
+  else if (a === "/isole/port" && isNum(args, 0)) dev.OUT_PORT[1] = argInt(args, 0);
+  else if (a === "/groupe/ip" && isStr(args, 0)) setIP(2, args[0].v);
+  else if (a === "/groupe/port" && isNum(args, 0)) dev.OUT_PORT[2] = argInt(args, 0);
+  else if (a === "/control/ip" && isStr(args, 0)) setIP(0, args[0].v);
+  else if (a === "/control/port" && isNum(args, 0)) dev.OUT_PORT[0] = argInt(args, 0);
+  else if (a === "/control/state" && isNum(args, 0)) dev.STATE_IPPORT[0] = st(argInt(args, 0));
+  else if (a === "/isole/state" && isNum(args, 0)) dev.STATE_IPPORT[1] = st(argInt(args, 0));
+  else if (a === "/groupe/state" && isNum(args, 0)) dev.STATE_IPPORT[2] = st(argInt(args, 0));
+  else if (a === "/reset") { for (let i = 0; i < 3; i++) { dev.OUT_PORT[i] = dev.OUT_PORT[3]; dev.IP_CIBLE[i] = dev.IP_CIBLE[3]; dev.STATE_IPPORT[i] = dev.STATE_IPPORT[3]; } }
+  else if (a === "/printState") {
+    const cible = ["control", "isole", "groupe", "broadcast", "MyIp"];
+    serial("Configuration réseau");
+    for (let i = 0; i < 5; i++) serial(cible[i] + "\t" + dev.IP_CIBLE[i] + "\t" + dev.OUT_PORT[i] + "\t" + dev.STATE_IPPORT[i]);
+    const idx = dev.STATE_IPPORT[0] === "enable" ? 0 : 3;
+    for (let i = 0; i < 5; i++) sendOSC(idx, "/" + dev.deviceId + "/network/" + cible[i], [sA(dev.IP_CIBLE[i]), iA(dev.OUT_PORT[i]), sA(dev.STATE_IPPORT[i])]);
+    serial("Print Successfull");
+  }
+  else if (a === "/printFile") { const n = getStr(args, 0); if (n !== null) print_file("Network/" + n); }
+  else if (a === "/list") { list_files("Network/"); serial("List Successfull"); }
+  else if (a === "/deleteAll") { delete_files("Network/"); serial("deleteAll Network/* files Successfull"); }
+  else if (a === "/delete" || a.startsWith("/delete/")) { const n = nameFrom(a, "/delete", args); if (n !== null) delete_file("Network/", n); }
+  else if (a.startsWith("/record")) { const n = nameFrom(a, "/record", args); if (n !== null) { write_network_config(filterSpecialCharacters(n)); serial("Write successful"); } }
+  else if (a.startsWith("/recall")) { const n = nameFrom(a, "/recall", args); if (n !== null) { read_network_config(n); serial("Read successful " + n); } }
+  else serial("Adresse OSC non reconnue après /network");
+  renderAll();
+}
+function memoryRoute(a, args) {
+  if (a.startsWith("/record")) { const n = nameFrom(a, "/record", args); if (n !== null) { write_memory_config(filterSpecialCharacters(n)); serial("Write successful"); } }
+  else if (a.startsWith("/recall")) { const n = nameFrom(a, "/recall", args); if (n !== null) { read_memory_config(n); serial("Read successful " + n); } }
+  else if (a === "/deleteAll") { delete_files("Memory/"); serial("deleteAll Memory/* files Successfull"); }
+  else if (a === "/delete" || a.startsWith("/delete/")) { const n = nameFrom(a, "/delete", args); if (n !== null) delete_file("Memory/", n); }
+  else if (a === "/printState") {
+    serial("Configuration des messages OSC");
+    for (let i = 0; i < 7; i++) serial(i + "\t" + dev.messageOSC_btn_tab[i] + "\t" + dev.boolgumentOSC_tab[i] + "\t" + dev.chargumentOSC_tab[i] + "\t" + dev.intgumentOSC_tab[i]);
+    serial("Print Successfull");
+    for (let i = 0; i < 7; i++) sendReplyConfig(i);
+  }
+  else if (a === "/printFile") { const n = getStr(args, 0); if (n !== null) print_file("Memory/" + n); }
+  else if (a === "/list") { list_files("Memory/"); serial("List Successfull"); }
+  else serial("Adresse OSC non reconnue après /memory");
+  renderAll();
+}
+function masterRoute(a, args) {
+  const n = getStr(args, 0);
+  if (a === "/printFile") { if (n !== null) print_file(n); }
+  else if (a === "/list") { list_files(""); serial("List all Successfull"); }
+  else if (a === "/deleteAll") { delete_files(""); serial("deleteAll /* files Successfull"); }
+  else if (a === "/delete") { if (n !== null) { delete_file("", n); serial("delete /" + n + " file Successfull"); } }
+  else if (a === "/record") {
+    if (n !== null) {
+      fsWrite("/" + n, write_network() + write_memory());
+      const idx = dev.STATE_IPPORT[0] === "enable" ? 0 : 3;
+      sendOSC(idx, "/write/" + n, [sA("Configuration OSC enregistrées dans la mémoire flash")]);
+    }
+  }
+  else if (a === "/printState" || a === "/recall") { /* reconnues par le firmware, sans action */ }
+  else serial("Adresse OSC non reconnue après /master");
+  renderAll();
+}
+function sendFromComputer(text) {
+  const m = parseOSC(text.trim());
+  if (!m) { flashInputError(); return false; }
+  if (!online()) { logIn(m.address, m.args, true); return true; }
+  logIn(m.address, m.args, false);
+  dispatchOSC(m.address, m.args);
+  return true;
+}
+
+/* ---------- Démarrage, Wi-Fi ---------- */
+let bootTimer = null;
+function boot() {
+  clearTimeout(bootTimer);
+  if (dev && dev.helloTimer) clearTimeout(dev.helloTimer);
+  dev = freshState(); power = true;
+  rotation[0] = rotation[1] = 0;
+  serialLines.length = 0;
+  serial("SPIFFS initialisé avec succès.");
+  const h = flash.get("/hostname");
+  if (h === undefined) serial("Pas de /hostname, valeur par défaut utilisée.");
+  else { const hn = h.split("\n")[0].trim(); if (isValidHostname(hn)) { dev.Hostname = hn; serial("Hostname chargé: " + hn); } else serial("Hostname invalide dans /hostname, ignoré."); }
+  rebuildIdentity();
+  const held = document.getElementById("holdCentral").checked;
+  if (held) {
+    dev.mode = "AP"; dev.IP_CIBLE[4] = AP_IP;
+    serial("Bouton central appuyé : mode point d'accès local " + dev.Hostname + "-AP");
+    serial(AP_IP);
+  } else if (wifiCreds) {
+    dev.mode = "STA"; dev.IP_CIBLE[4] = STA_IP;
+    serial("connected...yeey :) " + wifiCreds.ssid); serial(STA_IP);
+  } else {
+    dev.mode = "PORTAL";
+    serial("*wm:AutoConnect : pas d'identifiants enregistrés, portail " + dev.deviceId + " sur " + AP_IP);
+  }
+  fixBroadcastForAP();
+  if (dev.mode !== "PORTAL") {
+    serial("Starting UDP"); serial("Local port listen : " + localPort); serial("Serveur démarré.");
+    // premier tour de loop() : bootfile puis helloworld
+    const c = flash.get("/bootfile");
+    if (c === undefined) serial("pas d'initialisation de la mémoire");
+    else { const f = read_network(c); read_memory_from(f); serial("initialisation de la mémoire"); }
+    HelloWorld();
+  }
+  web.history = [];
+  web.go(dev.mode === "PORTAL" ? "/portal" : "/", true);
+  renderAll();
+}
+function rebootSoon(ms) {
+  power = false; renderAll();
+  bootTimer = setTimeout(boot, ms || 900);
+}
+function restartAP() {
+  wifiCreds = null; saveStore();
+  serial("WiFiManager : identifiants effacés, redémarrage…");
+  rebootSoon(700);
+}
+
+/* ---------- Interface web (serverbtk.h et suivants) ---------- */
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const memList = () => openDir("/Memory/").map(p => p.slice(p.lastIndexOf("/") + 1));
+const web = {
+  path: "/", history: [], dlg: [],
+  go(path, replace) { if (!replace && this.path) this.history.push(this.path); this.path = path; this.render(); document.getElementById("espScroll").scrollTop = 0; },
+  back() { if (this.history.length) { this.path = this.history.pop(); this.render(); } },
+  alert(text, pre) { this.dlg.push({ text, pre }); this.renderDlg(); },
+  host() { return dev && (dev.mode === "STA" ? STA_IP : AP_IP); },
+  render() {
+    const v = document.getElementById("espView");
+    document.getElementById("url").textContent = power ? "http://" + this.host() + (this.path === "/portal" ? "/" : this.path) : "—";
+    document.getElementById("phoneCaption").textContent = !power ? "Boîtier éteint ou en cours de démarrage."
+      : dev.mode === "STA" ? "Téléphone connecté au réseau « " + wifiCreds.ssid + " », comme le boîtier."
+      : dev.mode === "AP" ? "Téléphone connecté au point d'accès « " + dev.Hostname + "-AP » (mot de passe : password)."
+      : "Téléphone connecté au point d'accès « " + dev.deviceId + " » (mot de passe : password).";
+    if (!power) { v.innerHTML = '<div class="esp dead"><h1>Ce site est inaccessible</h1><p>' + esc(this.host() || "192.168.1.42") + " n'a pas répondu.</p></div>"; this.renderDlg(); return; }
+    const p = this.path.split("?")[0];
+    const pages = { "/": pageHome, "/network": pageNetwork, "/Assign": pageAssign, "/Memory": pageMemory, "/tools": pageTools, "/quickLink": pageQuickLink, "/hostname": pageHostname, "/uploadMemoryPage": pageUpload, "/portal": pagePortal, "/portal/wifi": pagePortalWifi, "/text": pageText };
+    v.innerHTML = (pages[p] || pageNotFound)();
+    if (p === "/Assign") assignInit();
+    this.renderDlg();
+  },
+  renderDlg() {
+    const host = document.getElementById("dlgHost");
+    if (!this.dlg.length) { host.innerHTML = ""; return; }
+    const d = this.dlg[0];
+    host.innerHTML = '<div class="dlg-back"><div class="dlg" role="dialog" aria-modal="true"><div class="from">' + esc(this.host()) + " indique</div>"
+      + (d.pre !== undefined ? "<div>" + esc(d.text) + "</div><pre>" + esc(d.pre) + '</pre><div class="act"><button type="button" data-act="copyDlg" style="background:#fff;color:var(--accent);border:1px solid var(--accent);margin-right:6px">Copier</button><button type="button" data-act="closeDlg">OK</button></div>'
+        : "<div>" + esc(d.text) + '</div><div class="act"><button type="button" data-act="closeDlg">OK</button></div>')
+      + "</div></div>";
+    host.querySelector("[data-act=closeDlg]").focus();
+  }
+};
+let textPage = "";
+function pageText() { return '<div class="esp plain">' + esc(textPage) + "</div>"; }
+function pageNotFound() { return '<div class="esp plain">404: Page Not Found</div>'; }
+function nav(path, label) { return '<button type="button" data-go="' + path + '">' + label + "</button>"; }
+function pageHome() {
+  return '<div class="esp"><form><h1>Welcome to ' + esc(dev.Hostname) + ' Configuration</h1>'
+    + '<div class="menu">' + nav("/network", "Network") + "</div>"
+    + '<div class="menu">' + nav("/Assign", "Assign") + nav("/Memory", "Memory") + "</div>"
+    + '<div class="menu">' + nav("/tools", "Tools") + "</div></form></div>";
+}
+function pageNetwork() {
+  return '<div class="esp"><form><h1>Network Configuration</h1><div class="menu">' + nav("/", "Return to Home") + "</div>"
+    + "<div><label>isole=&gt;software &nbsp;&nbsp;&nbsp; control=&gt;protokol</label></div><hr><div>"
+    + '<label for="IP1Field">IP isole :</label><input type="text" id="IP1Field" value="' + esc(dev.IP_CIBLE[1]) + '">'
+    + '<label for="Port1Field">Port isole :</label><input type="number" id="Port1Field" value="' + dev.OUT_PORT[1] + '"><hr><hr>'
+    + '<label for="IP2Field">IP control :</label><input type="text" id="IP2Field" value="' + esc(dev.IP_CIBLE[0]) + '">'
+    + '<label for="Port2Field">Port control :</label><input type="number" id="Port2Field" value="' + dev.OUT_PORT[0] + '">'
+    + '</div><hr><div class="butonFonction"><button type="button" data-act="sendNetwork">Set Network Config</button></div></form></div>';
+}
+function pageAssign() {
+  let opts = premierMenuChoices.map((c, i) => '<option value="' + i + '">' + c + "</option>").join("");
+  let mems = memList().map(m => '<option value="' + esc(m) + '">' + esc(m) + "</option>").join("");
+  return '<div class="esp"><form><h1>Assign Configuration</h1><div class="menu">' + nav("/", "Return to Home") + nav("/Memory", "GoTo Memory") + "</div><hr><div>"
+    + '<label for="menuActionneur">Select Actionneur :</label><select id="menuActionneur">' + opts + "</select><hr>"
+    + '<label id="text0Label" style="display:none">Address OSC :</label><input type="text" id="addressOscField" style="display:none">'
+    + '<label for="menuMode">Mode :</label><select id="menuMode"></select>'
+    + '<label id="textLabel" style="display:none">Argument String :</label><input type="text" id="textField" style="display:none">'
+    + '<label id="numberLabel" style="display:none">Argument Nombre Entier :</label><input type="number" id="numberField" style="display:none">'
+    + '</div><div id="menuMemoryField" style="display:none"><label for="menuMemorySelect">Memory :</label><select id="menuMemorySelect">' + mems + "</select></div><hr>"
+    + '<div class="butonFonction"><button type="button" data-act="sendAssign">Set Assign</button></div></form></div>';
+}
+function $(id) { return document.getElementById(id); }
+function assignInit() { $("menuActionneur").selectedIndex = 0; updateSecondMenu(); }
+function updateSecondMenu() { // = fetch('/getDynamicData?index=…') puis remplissage
+  const index = $("menuActionneur").selectedIndex;
+  const menu = $("menuMode"); menu.innerHTML = "";
+  secondMenuChoices[index].filter(o => o !== "nope").forEach((o, idx) => {
+    const el = document.createElement("option"); el.value = o; el.text = o;
+    if (idx === dev.boolgumentOSC_tab[index]) el.selected = true;
+    menu.appendChild(el);
+  });
+  $("textField").value = dev.chargumentOSC_tab[index];
+  $("addressOscField").value = dev.messageOSC_btn_tab[index];
+  $("numberField").value = dev.intgumentOSC_tab[index];
+  updateFields();
+}
+function updateFields() {
+  const v = $("menuMode").value;
+  const show = (id, on) => { $(id).style.display = on ? "block" : "none"; };
+  show("addressOscField", true); show("text0Label", true);
+  ["textField", "textLabel", "numberField", "numberLabel", "menuMemoryField"].forEach(id => show(id, false));
+  if (v === "Arg[Int]" || v === "flash") { show("numberField", true); show("numberLabel", true); }
+  else if (v === "Arg[String]") { show("textField", true); show("textLabel", true); $("textLabel").innerText = "Argument Chaine de caractères"; }
+  else if (v === "localPreset") { show("menuMemoryField", true); show("addressOscField", false); show("text0Label", false); $("addressOscField").value = "localPreset"; $("menuMemorySelect").value = $("textField").value; }
+  else if (v === "hold") { show("textField", true); show("textLabel", true); $("textLabel").innerText = "Adress OSC release :"; }
+}
+function handleSendAssign() {
+  const a = $("menuActionneur").selectedIndex, mode = $("menuMode").selectedIndex;
+  let addr = $("addressOscField").value, text = $("textField").value;
+  const num = $("numberField").value, mem = $("menuMemorySelect").value;
+  serial("Assign data received:"); serial("Actionneur : " + a); serial("Mode : " + mode); serial("Memory : " + mem); serial("AddressOSC: " + addr); serial("Text Field: " + text); serial("Number Field: " + num);
+  dev.boolgumentOSC_tab[a] = mode;
+  if (addr.length > 0) { if (!addr.startsWith("/")) addr = "/" + addr; dev.messageOSC_btn_tab[a] = addr; }
+  if (mode === 0) { if (!isInteger(text) && text.length > 0) { setChargument(a, text); dev.intgumentOSC_tab[a] = dev.intgumentOSC_tab[7]; } }
+  if (mode === 1 || mode === 3) {
+    if (isInteger(num)) { dev.intgumentOSC_tab[a] = parseInt(num, 10); setChargument(a, dev.chargumentOSC_tab[7]); }
+    else if (num.length > 0) { setChargument(a, num); dev.boolgumentOSC_tab[a] = 0; dev.intgumentOSC_tab[a] = dev.intgumentOSC_tab[7]; }
+  }
+  if (mode === 4 && text.length > 0) { if (!text.startsWith("/")) text = "/" + text; setChargument(a, text); dev.intgumentOSC_tab[a] = dev.intgumentOSC_tab[7]; }
+  if (mode === 2) { setChargument(a, mem); dev.intgumentOSC_tab[a] = dev.intgumentOSC_tab[7]; }
+  web.alert("Assign data sent successfully!");
+  renderAll();
+}
+function pageMemory() {
+  const mems = memList().map(m => '<option value="' + esc(m) + '">' + esc(m) + "</option>").join("");
+  return '<div class="esp"><form><h1>Memory Configuration</h1><div class="menu">' + nav("/", "Return to Home") + nav("/Assign", "Return to Assign") + "</div><hr>"
+    + '<div id="menuMemoryField"><label for="menuMemorySelect">Select Memory :</label><select id="menuMemorySelect" data-change="memSel">' + mems + "</select></div>"
+    + '<div class="butonFonction"><button type="button" data-act="recallMemory">Recall Select</button><button type="button" data-act="downloadMemory">Download Select</button><button type="button" data-act="deleteMemory">Delete Select</button><hr>'
+    + '<label for="memoryTextField">Memory Name:</label><input type="text" id="memoryTextField" value="MyMemory"></div>'
+    + '<div class="butonFonction"><button type="button" data-act="recordMemory">Record Memory Name</button></div><hr>'
+    + '<div class="small"><code>/memory/recall MyMemory</code><br><code>/memory/recall/MyMemory</code></div></form></div>';
+}
+function pageTools() {
+  return '<div class="esp"><form><h1>Tools</h1><div class="menu">' + nav("/", "Return to Home") + "</div><hr>"
+    + '<div class="menu">' + nav("/uploadMemoryPage", "Upload Memory") + "</div><hr>"
+    + '<div class="menu">' + nav("/quickLink", "QuickLink") + "</div><hr>"
+    + '<div class="butonFonction"><button type="button" data-act="autostart">set autostart</button></div><hr>'
+    + '<div class="butonFonction"><button type="button" data-act="restartAP">restart Access Point</button>' + nav("/hostname", "Change Hostname") + "</div><hr>"
+    + "<div><label>Firmware : " + VERSION + "</label></div></form></div>";
+}
+function pageQuickLink() {
+  const btns = memList().map(m => '<button type="button" data-quick="' + esc(m) + '">' + esc(m) + "</button>").join("");
+  return '<div class="esp"><form><h1>Recall Memory</h1><div class="small"><code>/memory/recall MyMemory</code><br><code>/memory/recall/MyMemory</code></div>'
+    + '<div class="menu">' + btns + "</div></form>" + nav("/", "Return to Home") + "</div>";
+}
+function pageHostname() {
+  return '<div class="esp"><form><h1>Hostname</h1><div class="menu">' + nav("/tools", "Return to Tools") + "</div><hr>"
+    + '<label for="hn">Hostname (1..32, A-Z 0-9 -)</label><input type="text" id="hn" value="' + esc(dev.Hostname) + '" style="width:70%;margin:6px auto;text-align:center"><hr>'
+    + '<div class="butonFonction"><button type="button" data-act="setHostname">Save &amp; reboot</button></div></form></div>';
+}
+function pageUpload() {
+  return '<div class="esp"><h1>Téléversement d\'un fichier mémoire</h1><form data-form="upload"><input type="file" id="memoryFile"><input type="submit" value="Upload" style="background:#efefef;cursor:pointer"></form>'
+    + nav("/Memory", "Return to Memory") + "</div>";
+}
+function pagePortal() {
+  return '<div class="esp portal"><h1>' + esc(dev.deviceId) + '</h1><h3>WiFiManager</h3><div style="max-width:260px;margin:0 auto">'
+    + '<button type="button" class="wm" data-go="/portal/wifi">Configure WiFi</button><button type="button" class="wm" data-act="portalExit">Exit</button></div>'
+    + '<p style="font-size:12px;color:#666;margin-top:20px">Portail ouvert parce qu\'aucun réseau n\'est enregistré (après « restart Access Point » ou /restartAP).</p></div>';
+}
+function pagePortalWifi() {
+  return '<div class="esp portal"><h3>Réseaux disponibles</h3><div style="max-width:260px;margin:0 auto;text-align:left">'
+    + ["Régie", "Plateau-5G", "Theatre-Public"].map(n => '<button type="button" class="net" data-ssid="' + n + '">' + n + "</button>").join("")
+    + '<label for="s">SSID</label><input id="s" value="Régie"><label for="p">Mot de passe</label><input id="p" type="password" value="regie2026">'
+    + '<button type="button" class="wm" data-act="portalSave">Save</button></div></div>';
+}
+
+// Actions des pages
+function webAct(act) {
+  switch (act) {
+    case "closeDlg": web.dlg.shift(); web.renderDlg(); break;
+    case "copyDlg": { const d = web.dlg[0]; try { navigator.clipboard.writeText(d.pre).then(() => {}, () => {}); } catch (e) {} break; }
+    case "sendNetwork": {
+      const ip1 = $("IP1Field").value, p1 = $("Port1Field").value, ip0 = $("IP2Field").value, p0 = $("Port2Field").value;
+      const ipOk = ip => { const parts = ip.split("."); return parts.length === 4 && parts.every(x => { const n = parseInt(x, 10); return !isNaN(n) && n >= 0 && n <= 255; }); };
+      const portOk = p => { const n = parseInt(p, 10); return !isNaN(n) && n >= 1 && n <= 65535; };
+      if (!ipOk(ip1)) return web.alert("Invalid IP for IP isole. Please enter a valid IP address.");
+      if (!portOk(p1)) return web.alert("Invalid port for Port isole. Please enter a valid port number (1-65535).");
+      if (!ipOk(ip0)) return web.alert("Invalid IP for IP control. Please enter a valid IP address.");
+      if (!portOk(p0)) return web.alert("Invalid port for Port control. Please enter a valid port number (1-65535).");
+      serial("Network configuration received:"); serial("IP isole: " + ip1); serial("Port isole: " + p1); serial("IP control: " + ip0); serial("Port control: " + p0);
+      dev.OUT_PORT[0] = parseInt(p0, 10); dev.IP_CIBLE[0] = ip0.trim(); dev.OUT_PORT[1] = parseInt(p1, 10); dev.IP_CIBLE[1] = ip1.trim();
+      web.alert("Network configuration sent successfully!");
+      recall_flash_memory = true; edit_autostart(); web.alert("Configuration initiale enregistrée dans la mémoire flash!");
+      renderAll(); break;
+    }
+    case "sendAssign": handleSendAssign(); break;
+    case "recallMemory": { const m = $("menuMemorySelect").value; read_memory_config(m); serial("recall : " + m); web.alert("Memory data recalled successfully!"); break; }
+    case "deleteMemory": { const m = $("menuMemorySelect").value; delete_file("Memory/", m); serial("delete : " + m); web.alert("Memory data deleted successfully!"); web.render(); break; }
+    case "downloadMemory": {
+      const m = $("menuMemorySelect").value; const c = flash.get("/Memory/" + m);
+      if (c === undefined) { textPage = "Fichier non trouvé !"; web.go("/text"); $("url").textContent = "http://" + web.host() + "/downloadMemory?menuMemoryValue=" + encodeURIComponent(m); break; }
+      web.alert("Téléchargement de « " + m + " » (dans le simulateur, le fichier s'affiche ici ; le bouton Copier le met dans le presse-papiers) :", c.replace(/\r\n/g, "\n"));
+      break;
+    }
+    case "recordMemory": {
+      const name = filterSpecialCharacters($("memoryTextField").value);
+      if (name.length === 0 || ("/Memory/" + name).length > SPIFFS_PATH_MAX) { web.alert("Memory data record successfully!"); serial("(réponse 400 : Nom de mémoire vide ou trop long (23 caractères max : A-Z a-z 0-9 _ -))"); }
+      else { write_memory_config(name); serial("record : " + name); web.alert("Memory data record successfully!"); }
+      recall_flash_memory = true; edit_autostart(); web.alert("Configuration initiale enregistrée dans la mémoire flash!");
+      web.render(); renderAll(); break;
+    }
+    case "autostart": recall_flash_memory = true; edit_autostart(); web.alert("Configuration initiale enregistrée dans la mémoire flash!"); renderAll(); break;
+    case "restartAP": web.alert("Boitaclik redémarre en mode AP"); restartAP(); break;
+    case "setHostname": {
+      const hn = $("hn").value.trim();
+      if (!isValidHostname(hn)) { web.alert("Hostname invalide (1..32, A-Z 0-9 -)."); break; }
+      fsWrite("/hostname", hn + "\r\n"); dev.Hostname = hn; rebuildIdentity();
+      web.alert("Hostname enregistre. Reboot..."); rebootSoon(1200); break;
+    }
+    case "portalSave": { const s = $("s").value.trim() || "Régie"; wifiCreds = { ssid: s }; saveStore(); textPage = "Credentials Saved. Trying to connect ESP to network. If it fails reconnect to AP to try again"; web.path = "/text"; web.render(); rebootSoon(1500); break; }
+    case "portalExit": textPage = "Exiting"; web.path = "/text"; web.render(); break;
+  }
+}
+
+/* ---------- Rendu des panneaux ---------- */
+function renderInputs() {
+  const names = ["1", "2", "3", "4", "5", "6", "7"];
+  $("inputs").innerHTML = names.map((n, i) => '<div><span class="' + (power && dev.prev[i] === 0 ? "low" : "") + '"></span>' + n + "</div>").join("");
+}
+function renderDevice() {
+  $("housing").classList.toggle("off", !power);
+  $("apName").textContent = (dev ? dev.Hostname : DEFAULT_HOSTNAME) + "-AP";
+  const modeTxt = !power ? '<span class="pill off">éteint</span>'
+    : dev.mode === "STA" ? '<span class="pill on">réseau « ' + esc(wifiCreds.ssid) + " »</span>"
+    : dev.mode === "AP" ? '<span class="pill warn">AP local ' + esc(dev.Hostname) + "-AP</span>"
+    : '<span class="pill warn">portail WiFiManager</span>';
+  $("stateLine").textContent = !power ? "hors tension" : dev.mode === "PORTAL" ? "en attente de configuration Wi-Fi" : myIP() + " · écoute UDP " + localPort;
+  const st = s => '<span class="pill ' + (s === "enable" ? "on" : "off") + '">' + s + "</span>";
+  $("devInfo").innerHTML = "<dt>Wi-Fi</dt><dd>" + modeTxt + "</dd>"
+    + "<dt>Hostname</dt><dd>" + esc(dev.Hostname) + "</dd>"
+    + "<dt>DEVICE_NAME</dt><dd>" + esc(dev.DEVICE_NAME) + "</dd>"
+    + "<dt>Firmware</dt><dd>" + VERSION + "</dd>"
+    + "<dt>isolé</dt><dd>" + esc(dev.IP_CIBLE[1]) + ":" + dev.OUT_PORT[1] + " " + st(dev.STATE_IPPORT[1]) + "</dd>"
+    + "<dt>control</dt><dd>" + esc(dev.IP_CIBLE[0]) + ":" + dev.OUT_PORT[0] + " " + st(dev.STATE_IPPORT[0]) + "</dd>"
+    + "<dt>groupe</dt><dd>" + esc(dev.IP_CIBLE[2]) + ":" + dev.OUT_PORT[2] + " " + st(dev.STATE_IPPORT[2]) + "</dd>"
+    + "<dt>broadcast</dt><dd>" + esc(dev.IP_CIBLE[3]) + ":" + dev.OUT_PORT[3] + "</dd>"
+    + "<dt>autostart</dt><dd>" + (flash.has("/bootfile") ? '<span class="pill on">bootfile présent</span>' : '<span class="pill off">aucun bootfile</span>') + "</dd>";
+  $("powerOff").textContent = power ? "Éteindre" : "Allumer";
+}
+function renderAssign() {
+  const SHORT = ["rot.1 −", "rot.1 +", "rot.1 push", "central", "rot.2 push", "rot.2 −", "rot.2 +"];
+  let h = "<tr><th>#</th><th>Entrée</th><th>Adresse</th><th>Mode</th><th>Argument</th></tr>";
+  for (let i = 0; i < 7; i++) {
+    const b = dev.boolgumentOSC_tab[i];
+    const arg = b === 1 || b === 3 ? dev.intgumentOSC_tab[i] + (b === 1 && link[i + 1] && dev.intgumentOSC_tab[i] === 0 ? " (inertie)" : "")
+      : b === 4 ? "appui " + dev.intgumentOSC_tab[i] + " · relâche " + dev.chargumentOSC_tab[i]
+      : b === 2 ? "mémoire " + dev.chargumentOSC_tab[i] : '"' + dev.chargumentOSC_tab[i] + '"';
+    h += "<tr><td>" + (i + 1) + "</td><td style=\"white-space:nowrap;font-family:var(--font-body)\">" + SHORT[i] + "</td><td>" + esc(dev.messageOSC_btn_tab[i]) + "</td><td>" + (MODE_NAMES[b] || b) + "</td><td>" + esc(arg) + "</td></tr>";
+  }
+  $("assignTable").innerHTML = h;
+}
+function fmtArg(a) { return "<i>" + a.t + "</i><b>" + esc(a.t === "s" ? '"' + a.v + '"' : a.v) + "</b>"; }
+function renderLog() {
+  const rows = logRows.filter(r => FLUX[r.flux].on);
+  $("cntMon").textContent = logRows.length ? " " + logRows.length : "";
+  if (!rows.length) { $("log").innerHTML = '<div class="empty">Aucun message pour l\'instant. Tournez un rotatif ou appuyez sur un bouton.</div>'; return; }
+  $("log").innerHTML = "<table>" + rows.map(r => '<tr class="' + (r.lost ? "lost" : "") + '"><td class="t">' + r.t + '</td><td class="f"><span style="background:' + FLUX[r.flux].color + '">' + (r.flux === "in" ? "↓ " : "↑ ") + FLUX[r.flux].label + '</span></td><td class="d">' + esc(r.dest) + '</td><td class="a">' + esc(r.addr) + ' <span class="args">' + r.args.map(fmtArg).join(" ") + "</span>" + (r.lost ? " — non reçu : le boîtier n'est pas sur le réseau" : "") + "</td></tr>").join("") + "</table>";
+}
+function renderLegend() {
+  $("legend").innerHTML = Object.entries(FLUX).map(([k, f]) => '<label><input type="checkbox" data-flux="' + k + '"' + (f.on ? " checked" : "") + '><span class="dot" style="background:' + f.color + '"></span>' + f.label + "</label>").join("");
+}
+function renderSerial() { const el = $("serial"); el.textContent = serialLines.join("\n"); el.scrollTop = el.scrollHeight; }
+let viewing = null;
+function renderFiles() {
+  const paths = [...flash.keys()];
+  $("cntFs").textContent = paths.length ? " " + paths.length : "";
+  if (!paths.length) { $("files").innerHTML = '<tr><td style="font-family:var(--font-body);color:var(--muted)">La flash est vide : aucune mémoire, pas de bootfile, hostname d\'usine.</td></tr>'; $("fileView").innerHTML = ""; return; }
+  $("files").innerHTML = "<tr><th>Fichier</th><th style=\"text-align:right\">Octets</th><th></th></tr>" + paths.map(p => "<tr><td>" + esc(p) + '</td><td class="n">' + flash.get(p).length + '</td><td style="text-align:right"><button type="button" data-view="' + esc(p) + '">Voir</button></td></tr>').join("");
+  if (viewing && flash.has(viewing)) renderFileView(viewing); else $("fileView").innerHTML = "";
+}
+function renderFileView(p) {
+  viewing = p;
+  const lines = flash.get(p).replace(/\r\n$/, "").split("\r\n");
+  const role = (i) => {
+    const mem = ["adresse entrée 1", "adresse entrée 2", "adresse entrée 3", "adresse entrée 4", "adresse entrée 5", "adresse entrée 6", "adresse entrée 7"]
+      .concat([1, 2, 3, 4, 5, 6, 7, 8].map(n => "argument texte " + n + (n === 8 ? " (réserve)" : "")))
+      .concat([].concat(...[1, 2, 3, 4, 5, 6, 7, 8].map(n => ["entier " + n + (n === 8 ? " (réserve)" : ""), "mode " + n + (n === 8 ? " (réserve)" : "")])));
+    const net = ["IP control", "IP isolé", "IP groupe", "port control", "port isolé", "port groupe", "état control", "état isolé", "état groupe"];
+    if (p.startsWith("/Memory/")) return mem[i] || "";
+    if (p.startsWith("/Network/")) return net[i] || "";
+    if (p === "/hostname") return "hostname";
+    return (net.concat(mem))[i] || "";
+  };
+  $("fileView").innerHTML = '<div class="fileview"><div class="why">' + esc(p) + " — une valeur par ligne, dans l'ordre fixe du firmware.</div><ol>" + lines.map((l, i) => "<li>" + esc(l) + (role(i) ? '  <span style="color:var(--muted)">← ' + role(i) + "</span>" : "") + "</li>").join("") + "</ol></div>";
+}
+function renderAll() { if (!dev) return; renderDevice(); renderInputs(); renderAssign(); renderFiles(); $("fromLine").textContent = online() ? "Depuis l'ordinateur de régie " + (dev.mode === "STA" ? PC_IP : "192.168.4.2") + " vers " + myIP() + ":" + localPort + " (comme Protokol ou Pure Data)." : "Le boîtier n'est pas joignable : les messages seront perdus."; }
+
+/* ---------- Câblage des événements ---------- */
+function hold(el, idx) {
+  const down = e => { e.preventDefault(); el.classList.add("pressed"); press(idx, true); };
+  const up = () => { if (el.classList.contains("pressed")) { el.classList.remove("pressed"); press(idx, false); } };
+  el.addEventListener("pointerdown", down);
+  el.addEventListener("pointerup", up); el.addEventListener("pointerleave", up); el.addEventListener("pointercancel", up);
+  el.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && !e.repeat) { e.preventDefault(); e.stopPropagation(); el.classList.add("pressed"); press(idx, true); } });
+  el.addEventListener("keyup", e => { if (e.key === "Enter" || e.key === " ") { e.stopPropagation(); up(); } });
+}
+hold($("knob1"), 2); hold($("btnC"), 3); hold($("knob2"), 4);
+[["knob1", 1], ["knob2", 2]].forEach(([id, enc]) => $(id).addEventListener("wheel", e => { e.preventDefault(); turn(enc, e.deltaY > 0 ? 1 : -1); }, { passive: false }));
+$("e1m").onclick = () => turn(1, -1); $("e1p").onclick = () => turn(1, 1);
+$("e2m").onclick = () => turn(2, -1); $("e2p").onclick = () => turn(2, 1);
+const keyMap = { q: () => turn(1, -1), d: () => turn(1, 1), j: () => turn(2, -1), l: () => turn(2, 1) };
+const keyHold = { s: [2, "knob1"], " ": [3, "btnC"], k: [4, "knob2"] };
+document.addEventListener("keydown", e => {
+  const tag = (e.target.tagName || "").toLowerCase();
+  if (tag === "input" || tag === "select" || tag === "textarea" || e.target.isContentEditable || e.ctrlKey || e.metaKey || e.altKey) return;
+  // Entrée active le bouton qui a le focus ; Espace reste le bouton central quand le focus est sur le boîtier
+  if (tag === "button" && (e.key === "Enter" || (e.key === " " && !e.target.closest(".housing")))) return;
+  const k = e.key.toLowerCase();
+  if (keyMap[k]) { e.preventDefault(); keyMap[k](); }
+  else if (keyHold[k] && !e.repeat) { e.preventDefault(); $(keyHold[k][1]).classList.add("pressed"); press(keyHold[k][0], true); }
+});
+document.addEventListener("keyup", e => {
+  const k = e.key.toLowerCase();
+  if (keyHold[k]) { const el = $(keyHold[k][1]); if (el.classList.contains("pressed")) { el.classList.remove("pressed"); press(keyHold[k][0], false); } }
+});
+$("reboot").onclick = () => rebootSoon(900);
+$("powerOff").onclick = () => { if (power) { power = false; clearTimeout(bootTimer); if (dev.helloTimer) clearTimeout(dev.helloTimer); dev.prev = [1, 1, 1, 1, 1, 1, 1]; web.dlg = []; web.render(); renderAll(); } else boot(); };
+$("navBack").onclick = () => web.back();
+$("navReload").onclick = () => web.render();
+document.querySelector(".screen").addEventListener("click", e => {
+  const t = e.target.closest("[data-go],[data-act],[data-quick],[data-ssid]");
+  if (!t) return;
+  if (t.dataset.go) web.go(t.dataset.go);
+  else if (t.dataset.act) webAct(t.dataset.act);
+  else if (t.dataset.quick) read_memory_config(t.dataset.quick);
+  else if (t.dataset.ssid) $("s").value = t.dataset.ssid;
+});
+document.querySelector(".screen").addEventListener("change", e => {
+  if (e.target.id === "menuActionneur") updateSecondMenu();
+  else if (e.target.id === "menuMode") updateFields();
+  else if (e.target.dataset.change === "memSel") $("memoryTextField").value = e.target.value;
+});
+document.querySelector(".screen").addEventListener("submit", e => {
+  e.preventDefault();
+  if (e.target.dataset.form !== "upload") return;
+  const f = $("memoryFile").files[0];
+  const done = (ok, msg) => { textPage = msg; web.go("/text"); document.getElementById("url").textContent = "http://" + web.host() + "/uploadMemory"; };
+  if (!f) return done(false, "Nom de fichier vide ou trop long (23 caractères max) : ");
+  const name = f.name.slice(f.name.lastIndexOf("/") + 1);
+  if (!name.length || ("/Memory/" + name).length > SPIFFS_PATH_MAX) return done(false, "Nom de fichier vide ou trop long (23 caractères max) : " + name);
+  f.text().then(txt => { fsWrite("/Memory/" + name, txt); serial("Début d'upload : " + name); serial("Téléversement terminé"); done(true, "Fichier téléversé avec succès : " + name); renderAll(); });
+});
+$("sendForm").addEventListener("submit", e => { e.preventDefault(); const v = $("oscInput").value; if (sendFromComputer(v)) { $("oscInput").select(); } });
+function flashInputError() { const el = $("oscInput"); el.style.borderColor = "var(--err)"; el.setAttribute("aria-invalid", "true"); setTimeout(() => { el.style.borderColor = ""; el.removeAttribute("aria-invalid"); }, 1200); }
+const CHIPS = ["/helloworld", "/POOL_REQUEST", "/memory/printState", "/network/printState", "/assign/encodeur/1/2 eos/wheel/intens 0", "/assign/3 eos/key/go_0 1", "/assign/flash/4 cue/flash 255", "/assign/hold/5 son/play son/stop", "/memory/record Scene1", "/memory/recall Scene1", "/memory/list", "/network/isole/ip 192.168.1.10", "/network/groupe/state 1", "/autostart 1", "/assign/reset"];
+$("chips").innerHTML = CHIPS.map(c => '<button type="button" data-osc="' + esc(c) + '">' + esc(c) + "</button>").join("");
+$("chips").addEventListener("click", e => { const b = e.target.closest("[data-osc]"); if (b) { $("oscInput").value = b.dataset.osc; sendFromComputer(b.dataset.osc); } });
+$("legend").addEventListener("change", e => { const k = e.target.dataset.flux; if (k) { FLUX[k].on = e.target.checked; renderLog(); } });
+$("clearLog").onclick = () => { logRows.length = 0; renderLog(); };
+$("clearSerial").onclick = () => { serialLines.length = 0; renderSerial(); };
+$("files").addEventListener("click", e => { const b = e.target.closest("[data-view]"); if (b) renderFileView(b.dataset.view); });
+$("wipeFlash").onclick = () => { flash = new Map(); wifiCreds = { ssid: "Régie" }; viewing = null; saveStore(); rebootSoon(600); };
+document.querySelectorAll(".tabs [data-tab]").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll(".tabs [data-tab]").forEach(x => x.setAttribute("aria-selected", x === b ? "true" : "false"));
+  document.querySelectorAll("[data-panel]").forEach(p => { p.hidden = p.dataset.panel !== b.dataset.tab; });
+  if (b.dataset.tab === "ser") renderSerial();
+}));
+
+loadStore();
+renderLegend();
+boot();
+
+</script>
+</body>
+</html>

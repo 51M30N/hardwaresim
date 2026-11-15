@@ -1,0 +1,1106 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulateur BOITADMX</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Établi de régie : appareil à gauche, son interface web au centre, le réseau à droite */
+  --bg: #e4e7ea;
+  --panel: #f7f8f9;
+  --ink: #1b2026;
+  --muted: #5d6670;
+  --line: #c9ced4;
+  --accent: #1f56c8;
+  --housing: #2c3136;
+  --f-isole: #1f56c8;
+  --f-control: #7a3fc4;
+  --f-groupe: #c46a12;
+  --f-broadcast: #0d8577;
+  --f-dev: #2f7d32;
+  --f-in: #5d6670;
+  --err: #b3261e;
+  --font-display: "IBM Plex Sans Condensed", "Arial Narrow", sans-serif;
+  --font-body: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.45; }
+button, input, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+code { font-family: var(--font-mono); font-size: .92em; }
+
+header.top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; padding: 16px 20px 6px; }
+header.top h1 { font-family: var(--font-display); font-size: 26px; margin: 0; letter-spacing: .01em; text-wrap: balance; }
+header.top .sub { color: var(--muted); font-size: 14px; }
+.hints { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 0 20px 12px; color: var(--muted); font-size: 13px; }
+.hints kbd { font-family: var(--font-mono); font-size: 12px; background: var(--panel); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; color: var(--ink); }
+
+main.bench { display: grid; gap: 16px; padding: 0 20px 24px; grid-template-columns: minmax(280px, 340px) minmax(320px, 400px) minmax(360px, 1fr); align-items: start; }
+@media (max-width: 1180px) { main.bench { grid-template-columns: minmax(280px, 1fr) minmax(320px, 1fr); } .col-osc { grid-column: 1 / -1; } }
+@media (max-width: 720px) { main.bench { grid-template-columns: 1fr; padding: 0 16px 24px; } header.top, .hints { padding-left: 16px; padding-right: 16px; } }
+
+.col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+.card h2 { font-family: var(--font-display); font-size: 17px; margin: 0 0 10px; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.card h2 small { font-family: var(--font-body); font-weight: 400; font-size: 12px; color: var(--muted); }
+
+.housing { background: linear-gradient(160deg, #363c42, var(--housing) 60%); border-radius: 22px; padding: 18px 14px 16px; color: #e8ecef; box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 6px 14px rgba(0,0,0,.18); position: relative; }
+.housing .brand { font-family: var(--font-display); letter-spacing: .22em; font-size: 12px; color: #aab3bb; text-align: center; margin-bottom: 14px; }
+.housing.off .live { opacity: .4; }
+.housing .state-line { margin-top: 12px; font-family: var(--font-mono); font-size: 12px; color: #c9d0d6; text-align: center; min-height: 18px; }
+.lbl { font-size: 11px; color: #aab3bb; text-align: center; font-family: var(--font-mono); }
+.hbtn { width: 58px; height: 58px; border-radius: 50%; border: none; cursor: pointer; touch-action: none;
+  background: radial-gradient(circle at 40% 35%, #f3f5f6, #b9c0c6 75%); box-shadow: 0 4px 0 #7e868d, 0 6px 10px rgba(0,0,0,.35); }
+.hbtn.pressed { transform: translateY(3px); box-shadow: 0 1px 0 #7e868d, 0 2px 4px rgba(0,0,0,.35); }
+.toggle { display: inline-flex; border: 1px solid #586068; border-radius: 8px; overflow: hidden; }
+.toggle button { background: #3a4046; border: none; color: #c9d0d6; padding: 5px 12px; cursor: pointer; font-family: var(--font-mono); font-size: 12px; }
+.toggle button[aria-pressed="true"] { background: #e8ecef; color: #1b2026; }
+
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; font-size: 13px; margin: 0; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; font-family: var(--font-mono); font-size: 12.5px; overflow-wrap: anywhere; }
+.pill { display: inline-block; font-size: 11.5px; font-family: var(--font-mono); padding: 1px 7px; border-radius: 99px; border: 1px solid currentColor; }
+.pill.on { color: var(--f-broadcast); } .pill.off { color: var(--muted); } .pill.warn { color: var(--f-groupe); }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.btn { background: var(--accent); color: #fff; border: 1px solid var(--accent); border-radius: 6px; padding: 6px 12px; cursor: pointer; font-size: 14px; }
+.btn.ghost { background: transparent; color: var(--accent); }
+.btn.danger { background: transparent; color: var(--err); border-color: var(--err); }
+.btn.small { padding: 3px 9px; font-size: 13px; }
+label.check { display: flex; gap: 8px; align-items: flex-start; font-size: 13.5px; }
+label.check input { margin-top: 3px; }
+.note { font-size: 12.5px; color: var(--muted); margin: 8px 0 0; }
+.field { display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
+.field input, .field select { padding: 5px 7px; border: 1px solid var(--line); border-radius: 6px; background: #fff; font-family: var(--font-mono); font-size: 13px; }
+
+/* Téléphone */
+.phone { background: #15181b; border-radius: 30px; padding: 12px 10px 14px; box-shadow: 0 8px 18px rgba(0,0,0,.2); }
+.addr { display: flex; align-items: center; gap: 6px; background: #2a2f34; color: #d8dde2; border-radius: 10px; padding: 5px 8px; font-family: var(--font-mono); font-size: 12px; margin-bottom: 8px; }
+.addr button { background: none; border: none; color: #d8dde2; cursor: pointer; padding: 0 4px; font-size: 14px; }
+.addr .url { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.screen { position: relative; border-radius: 14px; overflow: hidden; height: 620px; background: #fff; }
+.screen .scroll { position: absolute; inset: 0; overflow-y: auto; }
+.phone-caption { color: #9aa3ab; font-size: 12px; text-align: center; margin-top: 8px; }
+.esp { min-height: 620px; }
+.esp.plain { background: #fff; text-align: left; font-family: "Times New Roman", serif; padding: 10px; color: #000; white-space: pre-wrap; }
+.esp.portal { background: #fff; font-family: verdana, sans-serif; text-align: center; padding: 10px; color: #000; }
+.esp.portal h1, .esp.portal h3 { font-weight: normal; }
+.esp.portal input { display: block; width: 100%; padding: 6px; margin: 4px 0 8px; border: 1px solid #ccc; border-radius: 4px; }
+.esp.portal button.wm { background: #1fa3ec; color: #fff; border: 0; border-radius: 4px; width: 100%; padding: 9px; font-size: 15px; margin: 6px 0; cursor: pointer; }
+.esp.portal .net { display: block; text-align: left; color: #1fa3ec; padding: 4px 0; cursor: pointer; background: none; border: none; font-size: 15px; }
+.esp.dead { background: #f1f1f1; color: #555; font-family: var(--font-body); padding: 40px 18px; }
+.esp.dead h1 { font-size: 18px; }
+
+.dlg-back { position: absolute; inset: 0; background: rgba(0,0,0,.35); display: flex; align-items: flex-start; justify-content: center; padding-top: 70px; z-index: 5; }
+.dlg { background: #fff; border-radius: 12px; width: 86%; padding: 16px 16px 12px; box-shadow: 0 8px 24px rgba(0,0,0,.3); font-family: var(--font-body); font-size: 14px; text-align: left; color: #000; }
+.dlg .from { font-weight: 600; margin-bottom: 8px; font-size: 13px; }
+.dlg .act { text-align: right; margin-top: 12px; display: flex; justify-content: flex-end; gap: 6px; }
+.dlg .act button { background: var(--accent); color: #fff; border: 1px solid var(--accent); border-radius: 99px; padding: 5px 18px; cursor: pointer; }
+.dlg .act button.sec { background: #fff; color: var(--accent); }
+.dlg pre { max-height: 300px; overflow: auto; background: #f3f4f6; border-radius: 6px; padding: 8px; font-size: 11.5px; font-family: var(--font-mono); white-space: pre-wrap; }
+
+/* OSC */
+.tabs { display: flex; flex-wrap: wrap; gap: 2px; border-bottom: 1px solid var(--line); margin: -4px -14px 12px; padding: 0 10px; }
+.tabs button { background: none; border: none; border-bottom: 2px solid transparent; padding: 7px 10px; cursor: pointer; color: var(--muted); font-weight: 500; }
+.tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+.tabs .count { font-family: var(--font-mono); font-size: 11px; color: var(--muted); margin-left: 3px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 12.5px; margin-bottom: 8px; }
+.legend label { display: flex; align-items: center; gap: 5px; }
+.dot { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
+.log { height: 470px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; background: #fff; font-family: var(--font-mono); font-size: 12px; }
+.log table { border-collapse: collapse; width: 100%; }
+.log td { padding: 4px 8px; border-bottom: 1px solid #eef0f2; vertical-align: top; }
+.log td.t { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.log td.f { white-space: nowrap; }
+.log td.f span { display: inline-block; padding: 0 6px; border-radius: 4px; color: #fff; font-size: 11px; }
+.log td.d { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.log td.a { overflow-wrap: anywhere; }
+.log .args { color: var(--muted); }
+.log .args b { color: var(--ink); font-weight: 600; }
+.log .args i { font-style: normal; font-size: 10px; color: var(--f-groupe); margin-right: 1px; }
+.log .empty { padding: 30px; text-align: center; color: var(--muted); font-family: var(--font-body); }
+.log tr.lost td { color: var(--err); }
+.serial { height: 470px; overflow: auto; border-radius: 8px; background: #101418; color: #cfe3cf; font-family: var(--font-mono); font-size: 12px; padding: 8px 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.sendbox { display: flex; gap: 8px; }
+.sendbox input { flex: 1; min-width: 0; font-family: var(--font-mono); font-size: 13px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+.sendbox select { font-family: var(--font-mono); font-size: 12px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.chips button { font-family: var(--font-mono); font-size: 11.5px; background: #fff; border: 1px solid var(--line); border-radius: 99px; padding: 3px 9px; cursor: pointer; }
+.chips button:hover { border-color: var(--accent); color: var(--accent); }
+.from-line { font-size: 12.5px; color: var(--muted); margin: 0 0 8px; }
+.files { width: 100%; border-collapse: collapse; font-size: 13px; }
+.files th { text-align: left; font-weight: 500; color: var(--muted); border-bottom: 1px solid var(--line); padding: 4px 6px; font-size: 12px; }
+.files td { padding: 5px 6px; border-bottom: 1px solid #e3e6e9; font-family: var(--font-mono); font-size: 12.5px; overflow-wrap: anywhere; }
+.files td.n { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+.files button { font-size: 12px; background: none; border: 1px solid var(--line); border-radius: 5px; padding: 1px 7px; cursor: pointer; }
+.fileview { margin-top: 10px; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-family: var(--font-mono); font-size: 12px; white-space: pre; overflow: auto; max-height: 300px; }
+.fileview ol { margin: 0; padding-left: 38px; } .fileview li::marker { color: var(--muted); }
+.fileview .why { color: var(--muted); font-family: var(--font-body); white-space: normal; margin-bottom: 4px; }
+.fileview .role { color: var(--muted); }
+.peer { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: #fff; display: grid; gap: 4px; font-size: 13px; }
+.peer + .peer { margin-top: 8px; }
+.peer .nm { font-family: var(--font-mono); font-size: 12.5px; overflow-wrap: anywhere; }
+.mini { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.mini th, .mini td { text-align: left; padding: 4px 6px; border-bottom: 1px solid #e3e6e9; vertical-align: top; }
+.mini th { color: var(--muted); font-weight: 500; font-size: 12px; }
+.mini td { font-family: var(--font-mono); overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+.card .toggle { border-color: var(--line); }
+.card .toggle button { background: #fff; color: var(--ink); }
+.card .toggle button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+#modalHost { position: absolute; inset: 0; z-index: 4; }
+#modalHost[hidden] { display: none; }
+
+/* Pages du firmware : style d'origine (fond #222, texte #ccc) */
+.esp.bx { font-family: Arial, sans-serif; text-align: center; background-color: #222; color: #ccc; padding: 1px 6px 14px; font-size: 14px; }
+.esp.bx h1 { font-size: 24px; margin: 14px 0; } .esp.bx h2 { font-size: 19px; margin: 12px 0; }
+.esp.bx button, #modalHost button { margin: 4px; padding: 8px 12px; font-size: 14px; cursor: pointer; background: #efefef; border: 1px solid #767676; border-radius: 3px; color: #000; }
+.esp.bx button.active, .esp.bx button.activeCue { background-color: #555; color: #fff; }
+.esp.bx button.armSave { background-color: #2a7a3a; color: #fff; } .esp.bx button.armDelete { background-color: #a33; color: #fff; }
+.esp.bx button.autoOn { box-shadow: inset 0 0 0 3px #2a7a3a; }
+.esp.bx .button-group, #modalHost .button-group { display: flex; justify-content: space-around; flex-wrap: wrap; margin-bottom: 8px; }
+.esp.bx .button-group button, #modalHost .button-group button { flex: 1; margin: 4px; padding-left: 4px; padding-right: 4px; }
+.esp.bx .tablewrap { overflow-x: auto; }
+.esp.bx table { border-collapse: collapse; margin: auto; }
+.esp.bx td { min-width: 25px; height: 25px; text-align: center; font-size: 10px; border: 1px solid #ccc; padding: 0 1px; }
+.esp.bx #fwdStatus { font-size: 13px; margin-bottom: 8px; color: #999; }
+.esp.bx .osc, #modalHost .osc { font-size: 12px; color: #999; }
+.esp.bx .fader { display: inline-block; margin: 6px 4px; font-size: 12px; }
+.esp.bx .fader input[type=range], .esp.bx .sub input[type=range] { writing-mode: vertical-lr; direction: rtl; width: 20px; height: 130px; margin: 4px auto; display: block; }
+.esp.bx .fader label { display: block; } .esp.bx .fader label.active { color: #fff; font-weight: bold; }
+.esp.bx .time-selector { display: flex; align-items: center; gap: 4px; padding: 0 4px; font-size: 13px; flex-wrap: wrap; justify-content: center; }
+.esp.bx .time-selector input { flex: 1; min-width: 120px; }
+.esp.bx .subrow { display: flex; flex-wrap: wrap; justify-content: center; }
+.esp.bx .sub { width: 78px; margin: 6px 2px; padding: 4px; border: 1px solid #555; }
+.esp.bx .sub .name { font-weight: bold; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.esp.bx .sub .sl { height: 2.4em; line-height: 1.2em; } .esp.bx .sub .val { font-weight: bold; }
+.esp.bx .sub.flash { border-color: #fff; } .esp.bx .sub.time { border-color: #888; background: #2a2a2a; }
+.esp.bx .sub button { width: 100%; margin: 4px 0; padding: 6px 2px; font-size: 13px; }
+.esp.bx .box { max-width: 600px; margin: 20px auto; padding: 14px; border: 1px solid #555; }
+.esp.bx input[type=text] { padding: 8px; margin: 8px; font-size: 15px; } .esp.bx input[type=submit] { padding: 8px 14px; font-size: 15px; }
+.esp-modal { position: absolute; inset: 0; background: rgba(0,0,0,.75); display: flex; align-items: center; justify-content: center; font-family: Arial, sans-serif; color: #ccc; }
+.esp-modal .box { background: #2c2c2c; border: 1px solid #666; padding: 12px; width: 94%; max-height: 90%; overflow-y: auto; text-align: left; font-size: 13px; }
+.esp-modal h3 { margin-top: 0; text-align: center; } .esp-modal .close { text-align: center; margin-top: 8px; }
+.esp-modal textarea { width: 100%; height: 100px; font-size: 14px; box-sizing: border-box; color: #000; background: #fff; }
+.esp-modal .switch { display: flex; align-items: center; gap: 6px; margin: 8px 0; }
+.esp-modal .setup-row { display: flex; align-items: center; gap: 4px; margin: 5px 0; flex-wrap: wrap; }
+.esp-modal .setup-row > label:first-child { width: 46px; } .esp-modal .setup-row input[type=text] { flex: 1; min-width: 60px; font-size: 13px; }
+.esp-modal .setup-row input.name { flex: 0 0 76px; } .esp-modal .setup-row .st { font-size: 11px; color: #999; width: 100%; }
+.esp-modal .setup-row button { margin: 0; padding: 4px 8px; }
+.esp-modal .notice ol { padding-left: 20px; }
+.esp.mp { background: #fff; color: #000; text-align: center; font-family: Arial, sans-serif; font-size: 14px; }
+.esp.mp h1 { font-size: 24px; }
+.esp.mp button { padding: 9px; font-size: 1em; min-width: 40px; margin: 2px; }
+.esp.mp .grid { display: grid; grid-template-columns: repeat(5, auto); gap: 5px; justify-content: center; }
+.esp.mp .controls { margin: 8px 0; } .esp.mp ul { text-align: left; font-size: 12px; }
+.esp.mp input[type=range] { width: 70%; }
+/* Panneaux du simulateur */
+.dmxout canvas { display: block; width: 100%; border-radius: 6px; image-rendering: pixelated; }
+.bars { display: grid; grid-template-columns: repeat(16, 1fr); gap: 3px; height: 70px; margin-top: 10px; }
+.bar { position: relative; background: #1a1e22; border-radius: 3px; display: flex; align-items: flex-end; }
+.bar span { display: block; width: 100%; background: linear-gradient(#fff5c4, #f0b429); border-radius: 3px; }
+.bar em { position: absolute; bottom: -15px; left: 0; right: 0; text-align: center; font-style: normal; font-size: 9px; color: #aab3bb; font-family: var(--font-mono); }
+.df { background: #1d2a3b; border: 1px solid #34506e; border-radius: 8px; padding: 10px; font-family: var(--font-mono); font-size: 12px; color: #cfe0f5; }
+.df .prog { height: 6px; background: #0e1722; border-radius: 3px; margin: 6px 0; overflow: hidden; } .df .prog span { display: block; height: 100%; background: #6fb1ff; }
+.df .frames { margin-top: 6px; color: #8fb6e0; font-size: 11px; } .dfline { overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Simulateur BOITADMX</h1>
+  <span class="sub">Firmware BOITADMX 1b02 reproduit dans le navigateur : sortie DMX 512 canaux, fondus, cues, submasters HTP/LTP, forward.</span>
+</header>
+<div class="hints"><span>Les pages Patch, Device et PixPatch ne sont pas reproduites. Le reste suit le code du firmware (DMX.h, submaster.h, memory.h, forward.h, OSC.h).</span></div>
+
+<main class="bench">
+  <section class="col" aria-label="Appareil">
+    <div class="housing" id="housing">
+      <div class="brand">BOITADMX · SORTIE DMX</div>
+      <div class="dmxout live"><canvas id="dmxCv" width="384" height="192" aria-label="Sortie DMX, 512 canaux, 32 par ligne"></canvas></div>
+      <div class="bars live" id="dmxBars" aria-label="Canaux 1 à 16"></div>
+      <div class="state-line" id="stateLine" style="margin-top:22px"></div>
+    </div>
+    <div class="card">
+      <h2>Alimentation <small>vue schématique</small></h2>
+      <dl class="kv" id="devInfo"></dl>
+      <div class="row" style="margin-top:12px">
+        <button class="btn" id="reboot">Redémarrer</button>
+        <button class="btn ghost" id="powerOff">Éteindre</button>
+      </div>
+            <p class="note">Les valeurs des submasters repartent à 0 à chaque démarrage ; la cue « autostart » est rappelée si elle existe.</p>
+    </div>
+    <div class="card">
+      <h2>Essais rapides</h2>
+      <div class="row"><button class="btn small" id="uniSend">Envoyer un univers (16 canaux)</button><button class="btn small ghost" id="addPeer">Forward vers 192.168.1.52</button></div>
+      <p class="note">La grille montre la sortie réelle <code>dmxOut</code> (base + submasters), mise à jour à chaque trame de 25 ms.</p>
+    </div>
+  </section>
+
+  <section class="col" aria-label="Interface web de l'appareil">
+    <div class="phone">
+      <div class="addr"><button id="navBack" aria-label="Page précédente">‹</button><span class="url" id="url"></span><button id="navReload" aria-label="Recharger la page">↻</button></div>
+      <div class="screen"><div class="scroll" id="espScroll"><div id="espView"></div></div><div id="dlgHost"></div></div>
+      <div class="phone-caption" id="phoneCaption"></div>
+    </div>
+  </section>
+
+  <section class="col col-osc" aria-label="Réseau OSC">
+    <div class="card">
+      <h2>Envoyer de l'OSC à l'appareil <small>UDP 8888</small></h2>
+      <p class="from-line" id="fromLine"></p>
+      
+      <form class="sendbox" id="sendForm">
+        
+        <input id="oscInput" autocomplete="off" spellcheck="false" aria-label="Message OSC à envoyer" placeholder="/dmxChannel 1 255 2000">
+        <button class="btn" type="submit">Envoyer</button>
+      </form>
+      <div class="chips" id="chips"></div>
+      
+    </div>
+    <div class="card">
+      <div class="tabs" role="tablist">
+        <button role="tab" aria-selected="true" data-tab="mon">Moniteur OSC<span class="count" id="cntMon"></span></button>
+        
+        <button role="tab" aria-selected="false" data-tab="ser">Moniteur série</button>
+        <button role="tab" aria-selected="false" data-tab="fs">Mémoire flash<span class="count" id="cntFs"></span></button>
+      </div>
+      <div data-panel="mon">
+        <div class="legend" id="legend"></div>
+        <div class="log" id="log"></div>
+        <div class="row" style="margin-top:8px"><button class="btn ghost" id="clearLog">Vider le moniteur</button><span class="note" style="margin:0">Le plus récent en haut. Destinations et ports tels que le firmware les utilise.</span></div>
+      </div>
+      
+      <div data-panel="ser" hidden>
+        <div class="serial" id="serial"></div>
+        <div class="row" style="margin-top:8px"><button class="btn ghost" id="clearSerial">Vider</button><span class="note" style="margin:0">Ce que l'appareil écrit sur son port USB à 115 200 bauds.</span></div>
+      </div>
+      <div data-panel="fs" hidden>
+        <table class="files" id="files"></table>
+        <div id="fileView"></div>
+        <div class="row" style="margin-top:12px"><button class="btn danger" id="wipeFlash">Effacer toute la flash</button><span class="note" style="margin:0">Remet l'appareil à neuf (fichiers, hostname, identifiants Wi-Fi). Conservé dans ce navigateur.</span></div>
+      </div>
+    </div>
+  </section>
+</main>
+<script>
+"use strict";
+/* =====================================================================
+   Base commune des simulateurs hardwareOSC : flash, Wi-Fi, OSC, réseau
+   virtuel, téléphone (interface web), moniteurs. Chaque appareil fournit
+   l'objet DEVICE (voir les fichiers dev-*.js).
+   ===================================================================== */
+const DEVICE = {};
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const toInt = s => { const n = parseInt(String(s).trim(), 10); return isNaN(n) ? 0 : n; };
+function reader(content) { const lines = String(content).split("\n"); let i = 0; return { next() { return i < lines.length ? lines[i++] : ""; }, rest() { const r = lines.slice(i).join("\n"); i = lines.length; return r; }, eof() { return i >= lines.length; } }; }
+function A(t, v) { return { t, v }; }
+const iA = v => A("i", v | 0), sA = v => A("s", String(v)), fA = v => A("f", +v), bA = bytes => A("b", bytes);
+const isStr = (a, i) => !!a[i] && a[i].t === "s";
+const isNum = (a, i) => !!a[i] && (a[i].t === "i" || a[i].t === "f");
+const argInt = (a, i) => !a[i] ? 0 : a[i].t === "f" ? Math.trunc(a[i].v) : a[i].t === "i" ? a[i].v : 0;
+const getStr = (a, i) => isStr(a, i) ? a[i].v : null;
+const filterSpecialCharacters = s => String(s).replace(/[^A-Za-z0-9_-]/g, "");
+const isInteger = s => /^[+-]?\d+$/.test(s);
+const validIP = s => /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.test(String(s)) && String(s).split(".").every(x => +x <= 255);
+function isValidHostname(hn) { return hn.length >= 1 && hn.length <= 32 && hn[0] !== "-" && hn[hn.length - 1] !== "-" && /^[A-Za-z0-9-]+$/.test(hn); }
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const rnd = n => Math.floor(Math.random() * Math.max(0, n));   // random(n) Arduino : 0..n-1
+
+const SIM = {
+  STA_IP: "192.168.1.42", AP_IP: "192.168.4.1", PC_IP: "192.168.1.10",
+  flash: new Map(), wifiCreds: { ssid: "Régie" }, extra: {},
+  power: false, mode: "OFF", ready: true,  // STA | AP | PORTAL | OFF ; ready = serveurs démarrés
+  rows: [], serialLines: [], peers: [], timers: [],
+  ip() { return this.mode === "STA" ? this.STA_IP : this.AP_IP; },
+  pcIP() { return this.mode === "STA" ? this.PC_IP : "192.168.4.2"; },
+  bcast() { return this.mode === "STA" ? "255.255.255.255" : "192.168.4.255"; },
+  online() { return this.power && this.ready && (this.mode === "STA" || this.mode === "AP"); },
+
+  /* ----- stockage ----- */
+  load() {
+    try {
+      const raw = localStorage.getItem(DEVICE.storeKey);
+      if (raw) { const o = JSON.parse(raw); this.flash = new Map(o.flash || []); this.wifiCreds = o.wifiCreds === undefined ? { ssid: "Régie" } : o.wifiCreds; this.extra = o.extra || {}; }
+    } catch (e) {}
+  },
+  save() {
+    try { localStorage.setItem(DEVICE.storeKey, JSON.stringify({ flash: [...this.flash], wifiCreds: this.wifiCreds, extra: this.extra })); } catch (e) {}
+    renderFiles();
+  },
+  fs: {
+    read(p) { return SIM.flash.get(p); },
+    exists(p) { return SIM.flash.has(p); },
+    write(p, c) { SIM.flash.delete(p); SIM.flash.set(p, String(c)); SIM.save(); },
+    remove(p) { const had = SIM.flash.delete(p); SIM.save(); return had; },
+    list(prefix) { return [...SIM.flash.keys()].filter(p => p.startsWith(prefix || "/")); },
+    used() { let n = 0; for (const v of SIM.flash.values()) n += v.length; return n; }
+  },
+
+  /* ----- temporisations (annulées à chaque redémarrage) ----- */
+  later(fn, ms) { const id = setTimeout(() => { SIM.timers = SIM.timers.filter(x => x !== id); fn(); }, ms); this.timers.push(id); return id; },
+  every(fn, ms) { const id = setInterval(fn, ms); this.timers.push(id); return id; },
+  clearTimers() { this.timers.forEach(id => { clearTimeout(id); clearInterval(id); }); this.timers = []; },
+
+  /* ----- journaux ----- */
+  serial(s) { this.serialLines.push(String(s)); if (this.serialLines.length > 800) this.serialLines.splice(0, this.serialLines.length - 800); renderSerialSoon(); },
+  logOut(flux, ip, port, addr, args, note) {
+    this.rows.unshift({ t: now(), flux, dest: ip + ":" + port, addr, args, note });
+    if (this.rows.length > 500) this.rows.length = 500;
+    renderLogSoon();
+  },
+  logIn(addr, args, from, port, lost, note) {
+    this.rows.unshift({ t: now(), flux: "in", dest: from + " → :" + port, addr, args, lost, note });
+    if (this.rows.length > 500) this.rows.length = 500;
+    renderLogSoon();
+  },
+
+  /* ----- envoi OSC : journal + remise aux appareils virtuels du réseau ----- */
+  send(flux, ip, port, addr, args, note) {
+    if (!this.online()) return;
+    this.logOut(flux, ip, port, addr, args, note);
+        const bc = ip.endsWith(".255");
+    this.peers.forEach(p => { if (p.online && p.listen && (bc || p.ip === ip) && p.listen.includes(port)) setTimeout(() => p.recv(addr, args, SIM.ip(), port), 3); });
+  },
+  /* ----- réception OSC (depuis l'ordinateur ou un appareil virtuel) ----- */
+  receive(addr, args, fromIp, port, toIp) {
+    if (!this.online() || (toIp && !toIp.endsWith(".255") && toIp !== this.ip())) {
+      if (fromIp === SIM.pcIP()) this.logIn(addr, args, fromIp, port, true);
+      return;
+    }
+    if (DEVICE.ports && !DEVICE.ports.includes(port)) return;
+    this.logIn(addr, args, fromIp, port, false);
+    DEVICE.onOSC(addr, args, fromIp, port);
+    renderAllSoon();
+  },
+
+  /* ----- démarrage ----- */
+  boot() {
+    this.clearTimers(); web.dlg = []; web.closeModal();
+    this.power = true; this.ready = true; this.serialLines.length = 0;
+    DEVICE.boot();
+    web.history = [];
+    web.go(this.mode === "PORTAL" ? "/portal" : "/", true);
+    renderAll();
+  },
+  reboot(ms) { this.power = false; this.mode = "OFF"; this.clearTimers(); if (DEVICE.onPowerOff) DEVICE.onPowerOff(); web.render(); renderAll(); setTimeout(() => this.boot(), ms || 900); },
+  powerOff() { this.power = false; this.mode = "OFF"; this.clearTimers(); web.dlg = []; if (DEVICE.onPowerOff) DEVICE.onPowerOff(); web.render(); renderAll(); },
+  wifiManagerReset() { this.wifiCreds = null; this.save(); this.serial("WiFiManager : identifiants effacés, redémarrage…"); this.reboot(700); },
+  // WiFiManager.autoConnect : réseau enregistré → STA, sinon portail
+  autoConnect(portalName) {
+    if (this.wifiCreds) { this.mode = "STA"; this.serial("*wm:AutoConnect"); this.serial("*wm:Connecting to SAVED AP: " + this.wifiCreds.ssid); this.serial("*wm:STA IP Address: " + this.STA_IP); return true; }
+    this.mode = "PORTAL"; this.portalName = portalName;
+    this.serial("*wm:AutoConnect"); this.serial("*wm:No wifi saved, skipping"); this.serial("*wm:StartAP with SSID: " + portalName); this.serial("*wm:AP IP address: " + this.AP_IP);
+    return false;
+  }
+};
+function now() { const d = new Date(); return d.toLocaleTimeString("fr-FR", { hour12: false }) + "." + String(d.getMilliseconds()).padStart(3, "0"); }
+
+/* ----- analyse d'une ligne OSC tapée : /adresse arg1 "texte avec espaces" 0.5 ----- */
+function parseOSC(text) {
+  const toks = []; const re = /"([^"]*)"|'([^']*)'|(\S+)/g; let m;
+  while ((m = re.exec(text))) toks.push(m[1] !== undefined ? { q: m[1] } : m[2] !== undefined ? { q: m[2] } : { r: m[3] });
+  if (!toks.length || toks[0].q !== undefined || !toks[0].r.startsWith("/")) return null;
+  const args = toks.slice(1).map(t => {
+    if (t.q !== undefined) return sA(t.q);
+    if (/^[+-]?\d+$/.test(t.r)) return iA(parseInt(t.r, 10));
+    if (/^[+-]?(\d+\.\d*|\.\d+)(e[+-]?\d+)?$/i.test(t.r)) return fA(parseFloat(t.r));
+    const b = /^blob:\[([\d,\s]*)\]$/.exec(t.r);
+    if (b) return bA(b[1].split(",").filter(x => x.trim() !== "").map(x => clamp(+x, 0, 255)));
+    return sA(t.r);
+  });
+  return { address: toks[0].r, args };
+}
+
+/* =====================================================================
+   Téléphone : navigateur simulé
+   ===================================================================== */
+const web = {
+  path: "/", history: [], dlg: [], textPage: "", urlOverride: null,
+  host() { return SIM.mode === "STA" ? SIM.STA_IP : SIM.AP_IP; },
+  go(path, replace) { if (!replace && this.path) this.history.push(this.path); this.path = path; this.urlOverride = null; this.closeModal(); this.render(); $("espScroll").scrollTop = 0; },
+  back() { if (this.history.length) { this.path = this.history.pop(); this.urlOverride = null; this.render(); } },
+  text(msg, url) { this.textPage = msg; this.go("/text"); if (url) { this.urlOverride = url; $("url").textContent = "http://" + this.host() + url; } },
+  alert(text, pre) { this.dlg.push({ kind: "alert", text, pre }); this.renderDlg(); },
+  confirm(text, ok, cancel) { this.dlg.push({ kind: "confirm", text, ok, cancel }); this.renderDlg(); },
+  prompt(text, def, done) { this.dlg.push({ kind: "prompt", text, def, done }); this.renderDlg(); },
+  modal(html) { $("modalHost").innerHTML = html; $("modalHost").hidden = false; },
+  closeModal() { const m = $("modalHost"); if (m) { m.innerHTML = ""; m.hidden = true; } },
+  render() {
+    const v = $("espView");
+    $("url").textContent = SIM.power ? "http://" + this.host() + (this.urlOverride || (this.path.startsWith("/portal") ? "/" : this.path)) : "—";
+    $("phoneCaption").textContent = !SIM.power ? "Appareil éteint ou en cours de démarrage."
+      : SIM.mode === "STA" ? "Téléphone connecté au réseau « " + SIM.wifiCreds.ssid + " », comme l'appareil."
+      : SIM.mode === "AP" ? "Téléphone connecté au point d'accès « " + DEVICE.apSSID() + " » (mot de passe : " + (DEVICE.apPass || "password") + ")."
+      : "Téléphone connecté au portail « " + SIM.portalName + " » (mot de passe : " + (DEVICE.portalPass || "password") + ").";
+    if (!SIM.power || !SIM.ready) { v.innerHTML = '<div class="esp dead"><h1>Ce site est inaccessible</h1><p>' + esc(this.host()) + " n'a pas répondu.</p></div>"; this.renderDlg(); return; }
+    const p = this.path.split("?")[0];
+    let html;
+    if (p === "/text") html = '<div class="esp plain">' + esc(this.textPage) + "</div>";
+    else if (p === "/portal") html = portalPage();
+    else if (p === "/portal/wifi") html = portalWifiPage();
+    else if (DEVICE.pages[p]) html = DEVICE.pages[p](this.path);
+    else html = '<div class="esp plain">404: Page Not Found</div>';
+    v.innerHTML = html;
+    if (DEVICE.afterRender) DEVICE.afterRender(p);
+    this.renderDlg();
+  },
+  renderDlg() {
+    const host = $("dlgHost");
+    if (!this.dlg.length) { host.innerHTML = ""; return; }
+    const d = this.dlg[0];
+    let body = "<div>" + esc(d.text) + "</div>" + (d.pre !== undefined ? "<pre>" + esc(d.pre) + "</pre>" : "");
+    if (d.kind === "prompt") body += '<input id="dlgInput" style="width:100%;margin-top:8px;padding:6px;font:inherit" value="' + esc(d.def == null ? "" : d.def) + '">';
+    let act = d.kind === "confirm" || d.kind === "prompt" ? '<button type="button" class="sec" data-dlg="cancel">Annuler</button><button type="button" data-dlg="ok">OK</button>'
+      : (d.pre !== undefined ? '<button type="button" class="sec" data-dlg="copy">Copier</button>' : "") + '<button type="button" data-dlg="ok">OK</button>';
+    host.innerHTML = '<div class="dlg-back"><div class="dlg" role="dialog" aria-modal="true"><div class="from">' + esc(this.host()) + " indique</div>" + body + '<div class="act">' + act + "</div></div></div>";
+    host.querySelector("[data-dlg=ok]").focus();
+  }
+};
+function portalPage() {
+  return '<div class="esp portal"><h1>' + esc(SIM.portalName) + '</h1><h3>WiFiManager</h3><div style="max-width:260px;margin:0 auto">'
+    + '<button type="button" class="wm" data-go="/portal/wifi">Configure WiFi</button><button type="button" class="wm" data-sys="portalExit">Exit</button></div>'
+    + '<p style="font-size:12px;color:#666;margin-top:20px">Portail ouvert parce qu\'aucun réseau n\'est enregistré (premier démarrage, ou après « restart Access Point » / /restartAP).</p></div>';
+}
+function portalWifiPage() {
+  return '<div class="esp portal"><h3>Réseaux disponibles</h3><div style="max-width:260px;margin:0 auto;text-align:left">'
+    + ["Régie", "Plateau-5G", "Theatre-Public"].map(n => '<button type="button" class="net" data-ssid="' + n + '">' + n + "</button>").join("")
+    + '<label for="wmS">SSID</label><input id="wmS" value="Régie"><label for="wmP">Mot de passe</label><input id="wmP" type="password" value="regie2026">'
+    + '<button type="button" class="wm" data-sys="portalSave">Save</button></div></div>';
+}
+
+/* =====================================================================
+   Rendu des panneaux communs
+   ===================================================================== */
+let _rl = 0, _rs = 0, _ra = 0;
+function renderLogSoon() { if (!_rl) _rl = requestAnimationFrame(() => { _rl = 0; renderLog(); }); }
+function renderSerialSoon() { if (!_rs) _rs = requestAnimationFrame(() => { _rs = 0; renderSerial(); }); }
+function renderAllSoon() { if (!_ra) _ra = requestAnimationFrame(() => { _ra = 0; renderAll(); }); }
+function fmtArg(a) {
+  if (a.t === "b") return "<i>b</i><b>[" + a.v.length + " octets" + (a.v.length ? " : " + esc(a.v.slice(0, 12).join(",")) + (a.v.length > 12 ? ",…" : "") : "") + "]</b>";
+  return "<i>" + a.t + "</i><b>" + esc(a.t === "s" ? '"' + a.v + '"' : a.t === "f" ? (Math.round(a.v * 1e4) / 1e4) : a.v) + "</b>";
+}
+function renderLog() {
+  const rows = SIM.rows.filter(r => DEVICE.flux[r.flux] && DEVICE.flux[r.flux].on);
+  $("cntMon").textContent = SIM.rows.length ? " " + SIM.rows.length : "";
+  if (!rows.length) { $("log").innerHTML = '<div class="empty">' + esc(DEVICE.emptyLog || "Aucun message pour l'instant.") + "</div>"; return; }
+  $("log").innerHTML = "<table>" + rows.slice(0, 200).map(r => {
+    const f = DEVICE.flux[r.flux];
+    return '<tr class="' + (r.lost ? "lost" : "") + '"><td class="t">' + r.t + '</td><td class="f"><span style="background:' + f.color + '">' + (r.flux === "in" ? "↓ " : "↑ ") + f.label + '</span></td><td class="d">' + esc(r.dest) + '</td><td class="a">' + esc(r.addr) + ' <span class="args">' + r.args.map(fmtArg).join(" ") + "</span>"
+      + (r.lost ? " — non reçu : l'appareil n'est pas joignable" : "") + (r.note ? ' <span class="args">— ' + esc(r.note) + "</span>" : "") + "</td></tr>";
+  }).join("") + "</table>";
+}
+function renderLegend() {
+  $("legend").innerHTML = Object.entries(DEVICE.flux).map(([k, f]) => '<label><input type="checkbox" data-flux="' + k + '"' + (f.on ? " checked" : "") + '><span class="dot" style="background:' + f.color + '"></span>' + f.label + "</label>").join("");
+}
+function renderSerial() { const el = $("serial"); el.textContent = SIM.serialLines.join("\n"); el.scrollTop = el.scrollHeight; }
+let viewing = null;
+function renderFiles() {
+  const paths = [...SIM.flash.keys()];
+  $("cntFs").textContent = paths.length ? " " + paths.length : "";
+  if (!paths.length) { $("files").innerHTML = '<tr><td style="font-family:var(--font-body);color:var(--muted)">La flash est vide : réglages d\'usine.</td></tr>'; $("fileView").innerHTML = ""; return; }
+  $("files").innerHTML = '<tr><th>Fichier</th><th style="text-align:right">Octets</th><th></th></tr>' + paths.map(p => "<tr><td>" + esc(p) + '</td><td class="n">' + (DEVICE.fileSize ? DEVICE.fileSize(p) : new Blob([SIM.flash.get(p)]).size) + '</td><td style="text-align:right"><button type="button" data-view="' + esc(p) + '">Voir</button></td></tr>').join("");
+  if (viewing && SIM.flash.has(viewing)) renderFileView(viewing); else $("fileView").innerHTML = "";
+}
+function renderFileView(p) {
+  viewing = p;
+  if (DEVICE.fileView) { const h = DEVICE.fileView(p); if (h) { $("fileView").innerHTML = '<div class="fileview" style="white-space:normal">' + h + "</div>"; return; } }
+  const c = SIM.flash.get(p);
+  const lines = c.replace(/\r?\n$/, "").split(/\r?\n/);
+  const roles = DEVICE.fileRoles ? DEVICE.fileRoles(p, lines) : [];
+  $("fileView").innerHTML = '<div class="fileview"><div class="why">' + esc(p) + (DEVICE.fileNote ? " — " + esc(DEVICE.fileNote(p)) : "") + "</div><ol>" + lines.map((l, i) => "<li>" + esc(l) + (roles[i] ? '  <span class="role">← ' + esc(roles[i]) + "</span>" : "") + "</li>").join("") + "</ol></div>";
+}
+function renderAll() {
+  if (DEVICE.render) DEVICE.render();
+  renderFiles();
+  $("fromLine").textContent = SIM.online() ? "Depuis l'ordinateur de régie " + SIM.pcIP() + " vers " + SIM.ip() + " (comme Protokol ou Pure Data)." : "L'appareil n'est pas joignable : les messages seront perdus.";
+  $("powerOff").textContent = SIM.power ? "Éteindre" : "Allumer";
+  $("housing").classList.toggle("off", !SIM.power);
+}
+
+/* =====================================================================
+   Événements communs
+   ===================================================================== */
+function sendFromComputer(text) {
+  const m = parseOSC(text.trim());
+  if (!m) { const el = $("oscInput"); el.style.borderColor = "var(--err)"; setTimeout(() => { el.style.borderColor = ""; }, 1200); return false; }
+  const port = $("oscPort") ? +$("oscPort").value : 8888;
+  SIM.receive(m.address, m.args, SIM.pcIP(), port, SIM.ip());
+  return true;
+}
+function initCommon() {
+  $("reboot").onclick = () => SIM.reboot(900);
+  $("powerOff").onclick = () => { if (SIM.power) SIM.powerOff(); else SIM.boot(); };
+  $("navBack").onclick = () => web.back();
+  $("navReload").onclick = () => web.render();
+  const screen = document.querySelector(".screen");
+  const mh = document.createElement("div"); mh.id = "modalHost"; mh.hidden = true; screen.appendChild(mh);
+  screen.addEventListener("click", e => {
+    const d = e.target.closest("[data-dlg]");
+    if (d) {
+      const cur = web.dlg[0];
+      if (d.dataset.dlg === "copy") { try { navigator.clipboard.writeText(cur.pre).catch(() => {}); } catch (x) {} return; }
+      const inp = $("dlgInput"); const pv = inp ? inp.value : null;
+      web.dlg.shift(); web.renderDlg();
+      if (cur && cur.kind === "prompt" && cur.done) { cur.done(d.dataset.dlg === "ok" ? pv : null); return; }
+      if (cur && cur.kind === "confirm") { if (d.dataset.dlg === "ok") { if (cur.ok) cur.ok(); } else if (cur.cancel) cur.cancel(); }
+      return;
+    }
+    const t = e.target.closest("[data-go],[data-act],[data-sys],[data-ssid]");
+    if (!t) return;
+    if (t.dataset.go) { e.preventDefault(); web.go(t.dataset.go); }
+    else if (t.dataset.sys === "portalSave") { const s = $("wmS").value.trim() || "Régie"; SIM.wifiCreds = { ssid: s }; SIM.save(); web.text("Credentials Saved. Trying to connect ESP to network. If it fails reconnect to AP to try again"); SIM.reboot(1500); }
+    else if (t.dataset.sys === "portalExit") web.text("Exiting");
+    else if (t.dataset.ssid) $("wmS").value = t.dataset.ssid;
+    else if (t.dataset.act && DEVICE.acts[t.dataset.act]) { DEVICE.acts[t.dataset.act](t, e); }
+  });
+  screen.addEventListener("change", e => { if (DEVICE.onChange) DEVICE.onChange(e); });
+  screen.addEventListener("input", e => { if (DEVICE.onInput) DEVICE.onInput(e); });
+  screen.addEventListener("submit", e => { e.preventDefault(); if (DEVICE.onSubmit) DEVICE.onSubmit(e); });
+  $("sendForm").addEventListener("submit", e => { e.preventDefault(); if (sendFromComputer($("oscInput").value)) $("oscInput").select(); });
+  $("chips").innerHTML = DEVICE.chips.map(c => '<button type="button" data-osc="' + esc(c) + '">' + esc(c) + "</button>").join("");
+  $("chips").addEventListener("click", e => { const b = e.target.closest("[data-osc]"); if (b) { $("oscInput").value = b.dataset.osc; sendFromComputer(b.dataset.osc); } });
+  $("legend").addEventListener("change", e => { const k = e.target.dataset.flux; if (k) { DEVICE.flux[k].on = e.target.checked; renderLog(); } });
+  $("clearLog").onclick = () => { SIM.rows.length = 0; renderLog(); };
+  $("clearSerial").onclick = () => { SIM.serialLines.length = 0; renderSerial(); };
+  $("files").addEventListener("click", e => { const b = e.target.closest("[data-view]"); if (b) renderFileView(b.dataset.view); });
+  $("wipeFlash").onclick = () => { SIM.flash = new Map(); SIM.wifiCreds = DEVICE.noWifiManager ? null : { ssid: "Régie" }; SIM.extra = {}; viewing = null; SIM.save(); if (DEVICE.onWipe) DEVICE.onWipe(); SIM.reboot(600); };
+  document.querySelectorAll(".tabs [data-tab]").forEach(b => b.addEventListener("click", () => {
+    document.querySelectorAll(".tabs [data-tab]").forEach(x => x.setAttribute("aria-selected", x === b ? "true" : "false"));
+    document.querySelectorAll("[data-panel]").forEach(p => { p.hidden = p.dataset.panel !== b.dataset.tab; });
+    if (b.dataset.tab === "ser") renderSerial();
+  }));
+  SIM.load();
+  renderLegend();
+  if (DEVICE.init) DEVICE.init();
+  SIM.boot();
+}
+
+const WITH_DMX = 1, WITH_MP3 = 0, DEFAULT_HOSTNAME = "BOITADMX", DEVICE_TYPE = "StuART_BOITADMX";
+/* =====================================================================
+   Code commun BOITADMX / BOITAMP3 (BOITADmxMp3, version 1b02)
+   WITH_DMX, WITH_MP3, DEFAULT_HOSTNAME, DEVICE_TYPE : définis par la variante
+   ===================================================================== */
+const VERSION = "1b02", FIRMWARE_VARIANT = WITH_DMX && WITH_MP3 ? "DMX+MP3" : WITH_DMX ? "DMX" : "MP3";
+const DMX_CHANNELS = 512, SUB_COUNT = 64, SUB_PER_PAGE = 8, SUB_PAGES = 8, SUB_NAME_MAX = 24, SUB_TIME_MAX = 25500;
+const MEM_FILE_SIZE = 4 + 512 + 2048;
+let X = null;   // état en mémoire vive
+function freshState() {
+  const z = n => new Array(n).fill(0);
+  return {
+    Hostname: DEFAULT_HOSTNAME, deviceId: "", DEVICE_NAME: "",
+    IP_CIBLE: ["255.255.255.255", "127.0.0.1"], OUT_PORT: [8889, 8888],
+    value: z(513), target: z(513), time: z(513), from: z(513), start: z(513), active: new Array(513).fill(false), out: z(513), lastFrame: 0, currentCue: 0,
+    fwdOn: false, fwdIPs: [], fwdBuf: z(512), fwdLast: 0, fwdForce: true,
+    subCh: Array.from({ length: SUB_COUNT }, () => null), subName: new Array(SUB_COUNT).fill(null),
+    subValue: z(SUB_COUNT), subTarget: z(SUB_COUNT), subFrom: z(SUB_COUNT), subStart: z(SUB_COUNT), subFadeMs: z(SUB_COUNT), subFading: new Array(SUB_COUNT).fill(false), subFlash: z(SUB_COUNT),
+    subPage: 1, stickFlashSub: new Array(8).fill(-1), subVersion: 1, subTimeMs: 0, subLtp: new Array(SUB_COUNT).fill(false), subSeq: z(SUB_COUNT), seqCounter: 0, cueSeq: 0, subTimeDirty: false, subTimeChanged: 0,
+    vol: 30, totalFiles: 0, eq: 0, single: false, df: { state: "stop", track: 1, folder: 0, mode: "", started: 0, pausedAt: 0, frames: [] },
+    d1Toggle: false, d1Last: -1e9
+  };
+}
+const msNow = () => performance.now();
+function updateDeviceName() { X.deviceId = DEVICE_TYPE + "/" + X.Hostname; X.DEVICE_NAME = "/CTRL/" + X.deviceId; }
+const ctrl = (addr, args) => SIM.send("control", X.IP_CIBLE[0], X.OUT_PORT[0], addr, args);
+function OSC_print(ok, fileName, chemin) { if (fileName.startsWith("/")) fileName = fileName.slice(1); ctrl(X.DEVICE_NAME + chemin, [sA(ok ? fileName : "Erreur : fichier inexistant")]); }
+
+/* ---------- binaire <-> chaîne (fichiers SPIFFS) ---------- */
+const bytesToStr = a => { let s = ""; for (let i = 0; i < a.length; i++) s += String.fromCharCode(a[i] & 255); return s; };
+const strToBytes = s => { const a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i) & 255; return a; };
+
+/* ---------- moteur DMX (DMX.h) ---------- */
+function setChannelTarget(ch, v, t) {
+  if (ch < 1 || ch > DMX_CHANNELS) return;
+  v = clamp(v | 0, 0, 255); t = clamp(t | 0, 0, 3600000);
+  X.target[ch] = v; X.time[ch] = t;
+  if (t === 0 || X.value[ch] === v) { X.value[ch] = v; X.active[ch] = false; }
+  else { X.from[ch] = X.value[ch]; X.start[ch] = msNow(); X.active[ch] = true; }
+}
+function setAllChannelTimes(t) {
+  t = clamp(t, 0, 3600000); const n = msNow();
+  for (let ch = 1; ch <= DMX_CHANNELS; ch++) { if (X.active[ch]) { X.from[ch] = X.value[ch]; X.start[ch] = n; if (t === 0) { X.value[ch] = X.target[ch]; X.active[ch] = false; } } X.time[ch] = t; }
+}
+function computeFades() {
+  const n = msNow();
+  for (let i = 1; i <= DMX_CHANNELS; i++) {
+    if (!X.active[i]) continue;
+    const dur = X.time[i], el = n - X.start[i];
+    if (dur === 0 || el >= dur) { X.value[i] = X.target[i]; X.active[i] = false; }
+    else X.value[i] = X.from[i] + Math.trunc((X.target[i] - X.from[i]) * el / dur);
+  }
+}
+
+/* ---------- submasters (submaster.h) ---------- */
+const subHas = (s, ch) => !!X.subCh[s] && X.subCh[s].has(ch);
+const subLabel = s => X.subName[s] || "Sub " + (s + 1);
+const subLtpHolds = s => X.subLtp[s] && X.subSeq[s] > X.cueSeq;
+function subCueRecalled() { X.cueSeq = ++X.seqCounter; X.subVersion++; }
+function setSubTarget(s, v, t) {
+  if (s < 0 || s >= SUB_COUNT) return;
+  v = clamp(v | 0, 0, 255); t = clamp(t | 0, 0, 3600000);
+  X.subSeq[s] = ++X.seqCounter; X.subTarget[s] = v;
+  if (t === 0 || X.subValue[s] === v) { X.subValue[s] = v; X.subFading[s] = false; }
+  else { X.subFrom[s] = X.subValue[s]; X.subStart[s] = msNow(); X.subFadeMs[s] = t; X.subFading[s] = true; }
+  X.subVersion++;
+}
+function subScaleOne(s, d) { if (s < 0 || s >= SUB_COUNT) return; if (X.subTimeMs === 0) setSubTarget(s, X.subValue[s] + d, 0); else setSubTarget(s, X.subTarget[s] + d, X.subTimeMs); }
+function setSubTime(ms) { ms = clamp(ms, 0, SUB_TIME_MAX); if (ms === X.subTimeMs) return; X.subTimeMs = ms; X.subTimeDirty = true; X.subTimeChanged = msNow(); X.subVersion++; }
+function setSubFlash(s, l) { if (s < 0 || s >= SUB_COUNT) return; X.subFlash[s] = clamp(l, 0, 255); X.subVersion++; }
+function setSubPage(p) { if (p < 1 || p > SUB_PAGES) return; X.subPage = p; X.subVersion++; }
+const stickToSub = st => st < 1 || st > 8 ? -1 : (X.subPage - 1) * 8 + st - 1;
+function stickFlash(st, l) {
+  if (st < 1 || st > 8) return;
+  if (l > 0) { const s = stickToSub(st); if (X.stickFlashSub[st - 1] >= 0 && X.stickFlashSub[st - 1] !== s) setSubFlash(X.stickFlashSub[st - 1], 0); X.stickFlashSub[st - 1] = s; setSubFlash(s, l); }
+  else { const s = X.stickFlashSub[st - 1] >= 0 ? X.stickFlashSub[st - 1] : stickToSub(st); X.stickFlashSub[st - 1] = -1; setSubFlash(s, 0); }
+}
+function subCueLevel(ch, base) {
+  let ltp = -1, htp = 0;
+  for (let s = 0; s < SUB_COUNT; s++) {
+    if (!subHas(s, ch)) continue;
+    if (X.subLtp[s]) { if (subLtpHolds(s) && (ltp < 0 || X.subSeq[s] > X.subSeq[ltp])) ltp = s; }
+    else if (X.subTarget[s] > htp) htp = X.subTarget[s];
+  }
+  if (ltp >= 0) return X.subTarget[ltp];
+  return htp > base ? htp : -1;
+}
+function computeSubmasters() {
+  const n = msNow(); let any = false;
+  for (let s = 0; s < SUB_COUNT; s++) {
+    if (!X.subFading[s]) continue; any = true;
+    const el = n - X.subStart[s];
+    if (el >= X.subFadeMs[s]) { X.subValue[s] = X.subTarget[s]; X.subFading[s] = false; }
+    else X.subValue[s] = X.subFrom[s] + Math.trunc((X.subTarget[s] - X.subFrom[s]) * el / X.subFadeMs[s]);
+  }
+  if (any) X.subVersion++;
+  for (let ch = 1; ch <= DMX_CHANNELS; ch++) X.out[ch] = X.value[ch];
+  const ltp = [];
+  for (let s = 0; s < SUB_COUNT; s++) {
+    if (!X.subCh[s]) continue;
+    if (X.subLtp[s]) { if (subLtpHolds(s) || X.subFlash[s]) ltp.push(s); continue; }
+    const lvl = Math.max(X.subFlash[s], X.subValue[s]); if (!lvl) continue;
+    X.subCh[s].forEach(ch => { if (X.out[ch] < lvl) X.out[ch] = lvl; });
+  }
+  ltp.sort((a, b) => X.subSeq[a] - X.subSeq[b]);
+  for (let pass = 0; pass < 2; pass++) ltp.forEach(s => {
+    if (pass === 0 && !subLtpHolds(s)) return; if (pass === 1 && !X.subFlash[s]) return;
+    const lvl = pass === 1 ? X.subFlash[s] : X.subValue[s];
+    X.subCh[s].forEach(ch => { X.out[ch] = lvl; });
+  });
+}
+function subChannelList(s) {
+  const c = X.subCh[s]; if (!c) return "";
+  const a = [...c].sort((x, y) => x - y), out = []; let i = 0;
+  while (i < a.length) { let j = i; while (j + 1 < a.length && a[j + 1] === a[j] + 1) j++; out.push(j > i ? a[i] + "-" + a[j] : String(a[i])); i = j + 1; }
+  return out.join(",");
+}
+function setSubChannelList(s, txt) {
+  const set = new Set(); let i = 0; const n = txt.length; const dig = c => c >= "0" && c <= "9";
+  while (i < n) {
+    const c = txt[i];
+    if (c === "," || c === " " || c === ";" || c === "\t") { i++; continue; }
+    if (!dig(c)) return false;
+    let a = 0; while (i < n && dig(txt[i])) { a = Math.min(100000, a * 10 + (+txt[i])); i++; }
+    let b = a; while (i < n && txt[i] === " ") i++;
+    if (i < n && txt[i] === "-") { i++; while (i < n && txt[i] === " ") i++; if (i >= n || !dig(txt[i])) return false; b = 0; while (i < n && dig(txt[i])) { b = Math.min(100000, b * 10 + (+txt[i])); i++; } }
+    if (b < a) [a, b] = [b, a];
+    if (b < 1 || a > DMX_CHANNELS) continue;
+    for (let ch = Math.max(1, a); ch <= Math.min(DMX_CHANNELS, b); ch++) set.add(ch);
+  }
+  X.subCh[s] = set.size ? set : null; saveSubmasters(); X.subVersion++; return true;
+}
+function subNameClean(n) { return String(n).replace(/["'<>&\\\u0000-\u001f]/g, "").slice(0, SUB_NAME_MAX).trim(); }
+function saveSubmasters() {
+  const b = new Uint8Array(4 + SUB_COUNT * 64); b.set([66, 83, 77, 49]);
+  for (let s = 0; s < SUB_COUNT; s++) if (X.subCh[s]) X.subCh[s].forEach(ch => { b[4 + s * 64 + ((ch - 1) >> 3)] |= 1 << ((ch - 1) & 7); });
+  SIM.fs.write("/submasters.bin", bytesToStr(b));
+}
+const saveSubNames = () => SIM.fs.write("/subnames.txt", X.subName.map(n => n || "").join("\n") + "\n");
+const saveSubLtp = () => SIM.fs.write("/subltp.txt", X.subLtp.map(b => b ? "1" : "0").join("") + "\n");
+function loadSubs() {
+  const f = SIM.fs.read("/submasters.bin");
+  if (f !== undefined && f.length === 4 + SUB_COUNT * 64 && f.startsWith("BSM1")) { const b = strToBytes(f); for (let s = 0; s < SUB_COUNT; s++) { const set = new Set(); for (let k = 0; k < 64; k++) for (let j = 0; j < 8; j++) if (b[4 + s * 64 + k] & (1 << j)) set.add(k * 8 + j + 1); X.subCh[s] = set.size ? set : null; } }
+  const nm = SIM.fs.read("/subnames.txt"); if (nm !== undefined) nm.split("\n").slice(0, SUB_COUNT).forEach((l, s) => { const c = subNameClean(l); X.subName[s] = c || null; });
+  const t = SIM.fs.read("/subtime.txt"); if (t !== undefined) X.subTimeMs = clamp(toInt(t), 0, SUB_TIME_MAX);
+  const l = SIM.fs.read("/subltp.txt"); if (l !== undefined) for (let s = 0; s < SUB_COUNT && s < l.length; s++) X.subLtp[s] = l[s] === "1";
+}
+
+/* ---------- mémoires / cues (memory.h) ---------- */
+const memoryPath = f => f.startsWith("/") ? f : "/" + f;
+function saveMemoryFile(name) {
+  const b = new Uint8Array(MEM_FILE_SIZE); b.set([66, 68, 88, 1]);
+  const wins = new Array(513).fill(false);
+  for (let ch = 1; ch <= DMX_CHANNELS; ch++) { const sub = subCueLevel(ch, X.target[ch]); if (sub >= 0) wins[ch] = true; b[3 + ch] = sub >= 0 ? sub : X.target[ch]; }
+  for (let ch = 1; ch <= DMX_CHANNELS; ch++) { const t = wins[ch] ? X.subTimeMs : X.time[ch], o = 516 + (ch - 1) * 4; b[o] = t & 255; b[o + 1] = (t >> 8) & 255; b[o + 2] = (t >> 16) & 255; b[o + 3] = (t >>> 24) & 255; }
+  SIM.fs.write(memoryPath(name), bytesToStr(b));
+  SIM.serial("Mémoire enregistrée : " + memoryPath(name) + " (" + MEM_FILE_SIZE + " octets)");
+}
+function loadMemoryFile(name) {
+  const path = memoryPath(name), c = SIM.fs.read(path);
+  if (c === undefined) { OSC_print(false, name, "/read/memory"); return; }
+  let ok = false;
+  if (c[0] === "{") { try { const o = JSON.parse(c); for (let ch = 1; ch <= DMX_CHANNELS; ch++) { const d = o[ch]; setChannelTarget(ch, d ? d.value | 0 : 0, d ? d.time | 0 : 0); } ok = true; } catch (e) { ok = false; } }
+  else if (c.length === MEM_FILE_SIZE && c.startsWith("BDX\u0001")) { const b = strToBytes(c); for (let ch = 1; ch <= DMX_CHANNELS; ch++) { const o = 516 + (ch - 1) * 4; setChannelTarget(ch, b[3 + ch], b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)); } ok = true; }
+  if (ok) { subCueRecalled(); const m = /^\/cue(\d+)$/.exec(path); if (m && +m[1] >= 1 && +m[1] <= 16) X.currentCue = +m[1]; else if (path === "/autostart") X.currentCue = 17; }
+  OSC_print(ok, name, "/read/memory");
+}
+const cueFileName = c => c === 17 ? "/autostart" : c >= 1 && c <= 16 ? "/cue" + c : null;
+function goMemory() { if (X.currentCue < 1 || X.currentCue >= 16) X.currentCue = 1; else X.currentCue++; loadMemoryFile("/cue" + X.currentCue); }
+
+/* ---------- forward (forward.h) ---------- */
+function parseForwardList(txt) {
+  const out = []; for (const tok of txt.split(/[,\s;]+/).filter(Boolean)) { if (!validIP(tok) || tok === SIM.STA_IP || out.length >= 8) return null; if (!out.includes(tok)) out.push(tok); } return out;
+}
+const forwardStatusText = () => !X.fwdIPs.length ? "Forward : aucune adresse" : "Forward " + (X.fwdOn ? "actif : " : "inactif : ") + X.fwdIPs.join(", ") + " (port 8888)";
+function setForwardConfig(txt, on) { const l = parseForwardList(txt); if (!l) return false; X.fwdIPs = l; X.fwdOn = on && l.length > 0; X.fwdForce = true; SIM.fs.write("/forward.txt", l.join(",") + "\r\n" + (X.fwdOn ? "1" : "0") + "\r\n"); return true; }
+function forwardTick() {
+  if (!X.fwdOn) return;
+  const n = msNow(); if (!X.fwdForce && n - X.fwdLast < 40) return;
+  let ch = X.fwdForce; for (let i = 0; i < 512; i++) if (X.fwdBuf[i] !== X.out[i + 1]) { X.fwdBuf[i] = X.out[i + 1]; ch = true; }
+  if (!ch && n - X.fwdLast < 1000) return;
+  X.fwdLast = n; X.fwdForce = false;
+  X.fwdIPs.forEach(ip => SIM.send("forward", ip, 8888, "/dmx/universe", [bA(X.fwdBuf.slice())]));
+}
+
+/* ---------- lecteur DFPlayer (mp3.h) ---------- */
+const SD = [5, 4, 3];   // carte SD simulée : dossiers 01, 02, 03 (12 fichiers)
+const TOTAL = SD.reduce((a, b) => a + b, 0);
+const trackDur = i => 18000 + ((i * 7919) % 25) * 1000;
+function trackName(i) { let k = i; for (let f = 0; f < SD.length; f++) { if (k <= SD[f]) return String(f + 1).padStart(2, "0") + "/" + String(k).padStart(3, "0") + ".mp3"; k -= SD[f]; } return "?"; }
+function sendCommand(cmd, p1, p2) {
+  const buf = [0x7E, 0xFF, 0x06, cmd, 0x00, p1 & 255, p2 & 255, 0, 0, 0xEF];
+  let sum = 0; for (let i = 1; i < 7; i++) sum += buf[i]; sum = (0x10000 - sum) & 0xFFFF; buf[7] = sum >> 8; buf[8] = sum & 255;
+  X.df.frames.unshift(buf.map(b => b.toString(16).padStart(2, "0").toUpperCase()).join(" ")); X.df.frames.length = Math.min(X.df.frames.length, 5);
+  dfExec(cmd, p1 & 255, p2 & 255);
+  renderAllSoon();
+}
+function dfPlay(track, mode) { const d = X.df; d.track = clamp(track, 1, TOTAL); d.state = "play"; d.started = msNow(); d.pausedAt = 0; d.mode = mode || ""; }
+function dfExec(cmd, p1, p2) {
+  const d = X.df, folderStart = f => SD.slice(0, f - 1).reduce((a, b) => a + b, 0);
+  if (cmd === 0x0D) { if (d.state === "pause") { d.state = "play"; d.started = msNow() - d.pausedAt; } else if (d.state !== "play") dfPlay(d.track, d.mode); }
+  else if (cmd === 0x0E) { if (d.state === "play") { d.state = "pause"; d.pausedAt = msNow() - d.started; } }
+  else if (cmd === 0x16) { d.state = "stop"; d.mode = ""; }
+  else if (cmd === 0x01) dfPlay(d.track >= TOTAL ? 1 : d.track + 1);
+  else if (cmd === 0x02) dfPlay(d.track <= 1 ? TOTAL : d.track - 1);
+  else if (cmd === 0x03) { const i = (p1 << 8) | p2; if (i >= 1 && i <= TOTAL) dfPlay(i); }
+  else if (cmd === 0x08) { const i = (p1 << 8) | p2; if (i >= 1 && i <= TOTAL) dfPlay(i, "single"); }
+  else if (cmd === 0x0F) { if (p1 >= 1 && p1 <= SD.length && p2 <= SD[p1 - 1]) { d.folder = p1; dfPlay(folderStart(p1) + p2); } }
+  else if (cmd === 0x17) { if (p2 >= 1 && p2 <= SD.length) { d.folder = p2; dfPlay(folderStart(p2) + 1, "folder"); } }
+  else if (cmd === 0x18) dfPlay(1 + rnd(TOTAL), "shuffle");
+}
+function dfTick() {
+  const d = X.df; if (d.state !== "play") return;
+  if (msNow() - d.started < trackDur(d.track)) return;
+  const fs = SD.slice(0, d.folder - 1).reduce((a, b) => a + b, 0);
+  if (d.mode === "single") dfPlay(d.track, "single");
+  else if (d.mode === "folder") dfPlay(d.track >= fs + SD[d.folder - 1] ? fs + 1 : d.track + 1, "folder");
+  else if (d.mode === "shuffle") dfPlay(1 + rnd(TOTAL), "shuffle");
+  else d.state = "stop";
+  renderAllSoon();
+}
+const mp3Play = () => sendCommand(0x0D, 0, 0), mp3Pause = () => sendCommand(0x0E, 0, 0), mp3Stop = () => sendCommand(0x16, 0, 0), mp3Next = () => sendCommand(0x01, 0, 0), mp3Prev = () => sendCommand(0x02, 0, 0);
+function mp3SetVolume(v) { v = clamp(v | 0, 0, 30); X.vol = v; sendCommand(0x06, 0, v); }
+const mp3PlayFile = i => { i = clamp(i, 1, 2999); sendCommand(0x03, (i >> 8) & 255, i & 255); };
+function mp3PlayFolderLoop(f) { f = clamp(f, 1, 255); sendCommand(0x0F, f, 1); SIM.later(() => sendCommand(0x17, 0, f), 100); }
+function d1Fall() {   // interrupteur D1 : suivant / stop, anti-rebond 500 ms
+  if (!SIM.online()) return; const n = msNow();
+  if (n - X.d1Last > 500) { SIM.serial("Interruption sur D1 !"); X.d1Last = n; if (!X.d1Toggle) { X.d1Toggle = true; mp3Next(); } else { X.d1Toggle = false; mp3Stop(); } }
+}
+
+/* ---------- OSC (OSC.h, port 8888) ---------- */
+let helloAt = 0;
+function HelloWorld() { helloAt = msNow() + 50 + rnd(4950); }
+function HelloWorldTick() {
+  if (!helloAt || msNow() < helloAt) return; helloAt = 0;
+  SIM.send("broadcast", X.IP_CIBLE[0], X.OUT_PORT[0], X.DEVICE_NAME + "/helloworld", [sA(SIM.STA_IP), iA(8888)]);
+  if (WITH_DMX && X.fwdOn && X.fwdIPs.length) SIM.send("broadcast", X.IP_CIBLE[0], X.OUT_PORT[0], X.DEVICE_NAME + "/forward", X.fwdIPs.map(sA));
+}
+const gi = (a, i) => isNum(a, i) ? argInt(a, i) : (SIM.serial("Argument " + i + " n'est ni int ni float"), 0);
+const gf = (a, i) => !a[i] ? 0 : a[i].t === "f" || a[i].t === "i" ? +a[i].v : a[i].t === "s" ? (parseFloat(a[i].v) || 0) : 0;
+function parseIndex(p) { const m = /^(\d*)(.*)$/.exec(p); return { n: m[1] ? Math.min(10000, +m[1]) : 0, rest: m[2] }; }
+DEVICE.onOSC = function (addr, a, fromIp) {
+  if (WITH_DMX) {
+    if (addr === "/dmx/universe" && fromIp === SIM.STA_IP) return;
+    if (addr.startsWith("/dmx/channel/")) { if (!a.length) return; const ch = toInt(addr.slice(13)), v = clamp(gf(a, 0), 0, 1); setChannelTarget(ch, Math.trunc(v * 255 + 0.5), 0); return; }
+    if (addr.startsWith("/dmxChannel/scaleOne/")) { const { n, rest } = parseIndex(addr.slice(21)); if (rest || !a.length) return; if (n >= 1 && n <= 512) setChannelTarget(n, X.value[n] + gi(a, 0), 0); return; }
+    if (addr.startsWith("/subMaster/")) {
+      const p = addr.slice(11);
+      if (p === "page") { if (a.length) setSubPage(gi(a, 0)); return; }
+      if (p === "time") { if (a.length) setSubTime(gi(a, 0)); return; }
+      if (p === "time/scaleOne") { if (a.length) setSubTime(X.subTimeMs + 100 * gi(a, 0)); return; }
+      const { n, rest } = parseIndex(p); if (n < 1 || n > SUB_COUNT) return; const s = n - 1;
+      if (!rest) { if (a.length) setSubTarget(s, gi(a, 0), a.length > 1 && isNum(a, 1) ? gi(a, 1) : X.subTimeMs); }
+      else if (rest === "/scaleOne") { if (a.length) subScaleOne(s, gi(a, 0)); }
+      else if (rest === "/flash") setSubFlash(s, a.length ? clamp(gi(a, 0), 0, 255) : 255);
+      return;
+    }
+    if (addr.startsWith("/subStick/")) {
+      const { n, rest } = parseIndex(addr.slice(10)); if (n < 1 || n > 8) return;
+      if (!rest) { if (a.length) setSubTarget(stickToSub(n), gi(a, 0), a.length > 1 && isNum(a, 1) ? gi(a, 1) : X.subTimeMs); }
+      else if (rest === "/scaleOne") { if (a.length) subScaleOne(stickToSub(n), gi(a, 0)); }
+      else if (rest === "/flash") stickFlash(n, a.length ? clamp(gi(a, 0), 0, 255) : 255);
+      return;
+    }
+    if (addr === "/dmxChannel") { if (a.length >= 3) setChannelTarget(gi(a, 0), gi(a, 1), gi(a, 2)); return; }
+    if (addr === "/dmx/universe") {
+      if (!a[0] || a[0].t !== "b") { SIM.serial("Erreur OSC : type attendu 'blob', reçu '" + (a[0] ? a[0].t : "") + "'"); return; }
+      const d = a[0].v; if (d.length > 512) { SIM.serial("Erreur OSC : blob trop grand ou indice invalide"); return; }
+      d.forEach((v, i) => setChannelTarget(i + 1, v, 0)); return;
+    }
+    if (addr === "/memory/recall") { if (isStr(a, 0)) { SIM.serial("recall_memorydmx receivedString : " + a[0].v); loadMemoryFile(a[0].v); } return; }
+    if (addr === "/BOITADMX/go") { goMemory(); return; }
+  }
+  if (addr === "/helloworld") return HelloWorld();
+  if (addr === "/restartAP") return SIM.wifiManagerReset();
+  if (WITH_MP3) {
+    if (addr === "/stopMP3") return mp3Stop();
+    if (addr === "/playMP3") return mp3Play();
+    if (addr === "/pauseMP3") return mp3Pause();
+    if (addr === "/nextMP3") return mp3Next();
+    if (addr === "/prevMP3") return mp3Prev();
+    if (addr === "/volumeMP3") {
+      if (isNum(a, 0)) { mp3SetVolume(gi(a, 0)); SIM.serial("Volume réglé par OSC à : " + X.vol); }
+      else if (isStr(a, 0)) { const s = a[0].v.slice(0, 7); if (s === "plus" || s === "+") mp3SetVolume(X.vol + 1); else if (s === "moins" || s === "-") mp3SetVolume(X.vol - 1); else return SIM.serial("Argument OSC non reconnu pour le volume."); SIM.serial("Volume ajusté par OSC à : " + X.vol); }
+      else SIM.serial("Argument OSC non reconnu pour le volume.");
+      return;
+    }
+    if (addr === "/playFILE") { if (isNum(a, 0)) mp3PlayFile(gi(a, 0)); return; }
+    if (addr === "/playFOLDER") { if (isNum(a, 0)) mp3PlayFolderLoop(gi(a, 0)); return; }
+  }
+};
+
+/* ---------- boucle et démarrage ---------- */
+function loopTick() {
+  if (!SIM.online()) return;
+  HelloWorldTick();
+  if (WITH_DMX) {
+    if (msNow() - X.lastFrame >= 25) { X.lastFrame = msNow(); computeFades(); computeSubmasters(); drawDMX(); }
+    forwardTick();
+    if (X.subTimeDirty && msNow() - X.subTimeChanged >= 2000) { X.subTimeDirty = false; SIM.fs.write("/subtime.txt", X.subTimeMs + "\n"); }
+  }
+  if (WITH_MP3) dfTick();
+}
+DEVICE.boot = function () {
+  X = freshState();
+  const h = SIM.fs.read("/hostname.txt"); if (h !== undefined) { const t = h.split("\n")[0].trim(); if (t.length > 0 && t.length < 32) X.Hostname = t; }
+  updateDeviceName();
+  SIM.serial("Hostname : " + X.Hostname); SIM.serial("DEVICE_NAME : " + X.DEVICE_NAME);
+  if (!SIM.autoConnect(X.Hostname)) { drawDMX(); return; }
+  SIM.serial("connected to WiFi)"); X.IP_CIBLE[1] = SIM.STA_IP;
+  const finish = () => {
+    SIM.serial("Serveur Web lancé !"); SIM.serial("Serveur OSC en écoute !");
+    if (WITH_DMX) {
+      const fw = SIM.fs.read("/forward.txt"); if (fw !== undefined) { const r = reader(fw), ips = r.next().trim(), on = r.next().trim(); const l = parseForwardList(ips) || []; X.fwdIPs = l; X.fwdOn = on === "1" && l.length > 0; }
+      loadSubs();
+      if (SIM.fs.exists("/autostart")) loadMemoryFile("/autostart");
+    }
+    HelloWorld();
+    SIM.serial("Mémoire libre : " + (WITH_DMX && WITH_MP3 ? 17432 : WITH_DMX ? 21208 : 33960));
+    SIM.ready = true; web.render(); renderAll();
+  };
+  if (WITH_MP3) {   // initMP3Server : 3 s d'attente du module avant de démarrer le serveur
+    SIM.ready = false; SIM.serial("Test des interruptions sur D1, D2, D3, D4"); SIM.serial("DFPlayer : attente du module (3 s)…");
+    SIM.later(() => { X.totalFiles = TOTAL; SIM.serial("Fichiers MP3 : " + TOTAL + " · volume du module : " + X.vol); finish(); }, 3000);
+  } else finish();
+  SIM.every(loopTick, 10);
+};
+DEVICE.apSSID = () => X ? X.Hostname : DEFAULT_HOSTNAME;
+
+/* ---------- pages web ---------- */
+const PAGES = {};
+const go = (p, l, cls) => '<button type="button"' + (cls ? ' class="' + cls + '"' : "") + ' data-go="' + p + '">' + l + "</button>";
+PAGES["/"] = () => '<div class="esp bx"><h1>' + esc(X.Hostname) + "</h1>"
+  + (WITH_DMX ? '<div class="button-group">' + go("/table", "Tableau DMX") + go("/faders", "Faders DMX") + go("/memory", "Mémoires DMX") + go("/submaster", "Submaster") + "</div>" : "")
+  + (WITH_MP3 ? '<div class="button-group">' + go("/mp3", "MP3") + "</div>" : "")
+  + '<div class="button-group">' + go("/tools", "Tools") + "</div></div>";
+PAGES["/tools"] = () => '<div class="esp bx"><h1>Tools</h1><div class="button-group">' + go("/", "Return to Home") + "</div>"
+  + (WITH_DMX ? '<div class="button-group">' + go("/patch", "Patch") + "</div>" : "")
+  + '<div class="button-group">' + go("/hostname", "Hostname") + "</div><p>Firmware : " + VERSION + " (" + FIRMWARE_VARIANT + ")</p><p>Mémoire libre : " + (WITH_DMX && WITH_MP3 ? 17432 : WITH_DMX ? 21208 : 33960) + " octets</p></div>";
+PAGES["/hostname"] = () => '<div class="esp bx"><div class="box"><h1>Configuration Hostname</h1><p>Hostname actuel : <b>' + esc(X.Hostname) + "</b></p><p>IP locale : <b>" + SIM.STA_IP + '</b></p><form data-form="hostname"><input type="text" id="hostnameF" maxlength="31" value="' + esc(X.Hostname) + '"><br><input type="submit" value="Sauvegarder et redemarrer"></form><div class="button-group">' + go("/", "Home") + "</div></div></div>";
+const stub = (title) => () => '<div class="esp bx"><h2>' + title + '</h2><div class="button-group">' + go("/submaster", "Submaster") + go("/", "Home") + '</div><p class="osc" style="text-align:left;margin:16px">Page non reproduite dans le simulateur : elle sert à téléverser les librairies de machines, à patcher et à scanner de vrais PixLed. Les listes de canaux des submasters se règlent ici dans Submaster &gt; Setup Sub.</p></div>';
+if (WITH_DMX) {
+  PAGES["/patch"] = stub("Patch"); PAGES["/device"] = stub("Device"); PAGES["/pixpatch"] = stub("PixPatch");
+  PAGES["/table"] = () => '<div class="esp bx"><h2>Tableau DMX temps réel</h2><div class="button-group">' + go("/", "Home") + '<button type="button" data-act="modalFwd">Forward</button><button type="button" data-act="modalInfoTable">Info&amp;OSC</button></div><div id="fwdStatus">' + esc(forwardStatusText()) + '</div><div id="dmxTable" class="tablewrap">' + dmxTableHtml() + "</div></div>";
+  PAGES["/faders"] = (path) => {
+    let block = toInt((/block=(\d+)/.exec(path) || [])[1] || 1); block = clamp(block || 1, 1, 16); const off = (block - 1) * 32;
+    let h = '<div class="esp bx"><h2>Faders DMX</h2><div class="button-group">' + go("/", "Home") + go("/memory", "Mémoires DMX") + go("/submaster", "Submaster") + "</div>";
+    for (let b = 1; b <= 16; b++) { if ((b - 1) % 8 === 0) h += '<div class="button-group">'; h += go("/faders?block=" + b, "Bloc " + b, b === block ? "active" : ""); if (b % 8 === 0) h += "</div>"; }
+    h += '<div class="time-selector"><label for="timeRange">Temps (secondes) : </label><input type="range" id="timeRange" min="0" max="240" value="' + (X.uiTime || 0) + '"><span id="timeDisplay">' + (X.uiTime || 0) + '</span> s <button type="button" data-act="applyTimeToAll">Appliquer à tous</button></div><div id="faders">';
+    for (let i = 1; i <= 32; i++) { const ch = off + i, t = X.time[ch]; h += '<div class="fader"><label>Ch ' + ch + '</label><input type="range" min="0" max="255" value="' + X.target[ch] + '" data-ch="' + ch + '" class="dmxf"><label id="t' + ch + '">t ' + (t % 1000 ? (t / 1000).toFixed(1) : t / 1000) + "s</label></div>"; }
+    return h + "</div></div>";
+  };
+  PAGES["/memory"] = () => {
+    let h = '<div class="esp bx"><h1>Gestion des Mémoires</h1><div class="button-group">' + go("/", "Home") + go("/faders", "Faders DMX") + go("/submaster", "Submaster") + '<button type="button" data-act="modalInfoMem">Info&amp;OSC</button></div><div class="button-group"><button type="button" id="modeDelete" data-act="modeDelete">Delete</button><button type="button" id="modeSave" data-act="modeSave">Save</button><button type="button" data-act="go">Go</button></div><div id="cue-buttons">';
+    for (let i = 1; i <= 16; i++) { if ((i - 1) % 4 === 0) h += '<div class="button-group">'; h += '<button type="button" id="cue' + i + '" data-act="cue" data-cue="' + i + '">Cue' + i + "</button>"; if (i % 4 === 0) h += "</div>"; }
+    return h + '<div class="button-group"><button type="button" id="cue17" data-act="cue" data-cue="17">autostart</button></div></div></div>';
+  };
+  PAGES["/submaster"] = (path) => {
+    const m = /page=(\d+)/.exec(path); if (m) { const p = +m[1]; if (p >= 1 && p <= 8) setSubPage(p); }
+    const page = X.subPage;
+    let h = '<div class="esp bx"><h2>Submasters</h2><div class="button-group">' + go("/", "Home") + go("/memory", "Mémoires DMX") + '<button type="button" data-act="modalSetup">Setup Sub</button><button type="button" data-act="modalInfoSub">Info&amp;OSC</button></div><div class="button-group">';
+    for (let p = 1; p <= 8; p++) h += go("/submaster?page=" + p, "Sub " + ((p - 1) * 8 + 1) + "-" + p * 8, p === page ? "active" : "");
+    h += '</div><div class="subrow">';
+    for (let i = 0; i < 8; i++) {
+      const s = (page - 1) * 8 + i, n = s + 1;
+      h += '<div class="sub' + (X.subFlash[s] ? " flash" : "") + '" id="b' + n + '"><div class="name" title="' + esc(subLabel(s)) + '">' + esc(subLabel(s)) + '</div><div class="osc sl">' + (X.subName[s] ? "Sub " + n + "<br>" : "") + "stick " + (i + 1) + (X.subLtp[s] ? " · LTP" : "") + "</div>"
+        + '<input type="range" id="r' + n + '" min="0" max="255" value="' + X.subValue[s] + '" data-sub="' + n + '"><div class="val" id="v' + n + '">' + Math.max(X.subFlash[s], X.subValue[s]) + '</div><button type="button" class="flashb" data-flash="' + n + '">Flash</button></div>';
+    }
+    h += '<div class="sub time"><div class="name">Time</div><div class="osc sl">fondu</div><input type="range" id="rt" min="0" max="255" value="' + Math.floor(X.subTimeMs / 100) + '"><div class="val" id="vt">' + (X.subTimeMs / 1000).toFixed(1) + " s</div></div></div></div>";
+    X.shownSubV = X.subVersion;
+    return h;
+  };
+}
+if (WITH_MP3) {
+  PAGES["/mp3"] = () => {
+    let dir = "", fol = ""; for (let i = 1; i <= (X.totalFiles || 40); i++) dir += '<button type="button" data-act="playIndex" data-i="' + i + '">' + i + "</button>"; for (let f = 1; f <= 16; f++) fol += '<button type="button" data-act="folderLoop" data-f="' + f + '">' + f + "</button>";
+    return '<div class="esp mp"><h1>MP3 Player</h1><p>Fichiers sur la carte SD : ' + (X.totalFiles || "inconnu") + ' <button type="button" data-act="mp3refresh">Relire la carte</button></p><form data-form="none"><div class="controls"><label for="volumeSlider">Volume : </label><input type="range" id="volumeSlider" min="0" max="30" value="' + X.vol + '"> <span id="volumeValue">' + X.vol + "</span></div>"
+      + '<div class="controls"><button type="button" data-act="mp3" data-c="play">Lire</button><button type="button" data-act="mp3" data-c="pause">Pause</button><button type="button" data-act="mp3" data-c="stop">Stop</button></div><div class="controls"><button type="button" data-act="mp3" data-c="prev">Prev</button><button type="button" data-act="mp3" data-c="next">Next</button></div><div class="controls"><button type="button" data-act="mp3" data-c="voldown">Volume -</button><button type="button" data-act="mp3" data-c="volup">Volume +</button></div>'
+      + '<div class="controls"><button type="button" data-act="mp3" data-c="shuffle">Shuffle</button> <label><input type="checkbox" id="singleCheckbox"' + (X.single ? " checked" : "") + '> Loop</label></div><div class="controls"><label for="eqSelect">Egaliseur :</label> <select id="eqSelect">' + ["Normal", "Pop", "Rock", "Jazz", "Classic", "Bass"].map((n, i) => '<option value="' + i + '"' + (i === X.eq ? " selected" : "") + ">" + n + "</option>").join("") + "</select></div>"
+      + "<p>Lecture d'un seul fichier :</p><div class=\"grid\">" + dir + "</div><p>Lecture d'un dossier :</p><div class=\"grid\">" + fol + "</div></form><div><p>Commandes OSC :</p><ul><li>/stopMP3</li><li>/playMP3</li><li>/pauseMP3</li><li>/nextMP3</li><li>/prevMP3</li><li>/volumeMP3 plus (ou +)</li><li>/volumeMP3 moins (ou -)</li><li>/volumeMP3 (valeur entre 0 et 30)</li><li>/playFILE index</li><li>/playFOLDER index</li></ul></div></div>";
+  };
+}
+function dmxTableHtml() {
+  let t = "<table>"; for (let r = 0; r < 16; r++) { t += "<tr>"; for (let c = 0; c < 32; c++) { const ch = r * 32 + c + 1, v = X.out[ch]; t += '<td style="background:rgb(' + v + "," + v + "," + v + ");color:" + (v < 127 ? "white" : "black") + '">' + ch + "<br>" + v + "</td>"; } t += "</tr>"; }
+  return t + "</table>";
+}
+DEVICE.pages = PAGES;
+let pageTimer = 0, opMode = "";
+DEVICE.afterRender = function (p) {
+  clearInterval(pageTimer); pageTimer = 0;
+  if (p === "/table") pageTimer = setInterval(() => { const el = $("dmxTable"); if (el && SIM.online()) el.innerHTML = dmxTableHtml(); }, 500);
+  if (p === "/memory") { const rf = () => { if (!$("cue17")) return; for (let i = 1; i <= 17; i++) $("cue" + i).classList.toggle("activeCue", i === X.currentCue); const on = SIM.fs.exists("/autostart"); $("cue17").classList.toggle("autoOn", on); $("cue17").innerText = "autostart : " + (on ? "actif" : "inactif"); $("modeSave").classList.toggle("armSave", opMode === "save"); $("modeDelete").classList.toggle("armDelete", opMode === "delete"); }; rf(); pageTimer = setInterval(rf, 1000); X.refreshCues = rf; }
+  if (p === "/submaster") pageTimer = setInterval(() => {
+    if (!$("rt") || X.subVersion === X.shownSubV) return; X.shownSubV = X.subVersion;
+    for (let i = 0; i < 8; i++) { const s = (X.subPage - 1) * 8 + i, n = s + 1; if (!$("r" + n)) { web.render(); return; } if (dragging !== n) $("r" + n).value = X.subValue[s]; $("v" + n).innerText = Math.max(X.subFlash[s], X.subValue[s]); $("b" + n).classList.toggle("flash", X.subFlash[s] > 0); }
+    if (!draggingTime) { $("rt").value = Math.floor(X.subTimeMs / 100); $("vt").innerText = (X.subTimeMs / 1000).toFixed(1) + " s"; }
+  }, 300);
+};
+let dragging = -1, draggingTime = false;
+const modalBox = (inner) => '<div class="esp-modal" data-act="modalBg"><div class="box">' + inner + "</div></div>";
+DEVICE.acts = {
+  modalBg(el, e) { if (e.target === el) web.closeModal(); },
+  closeModal() { web.closeModal(); },
+  modalInfoTable() { web.modal(modalBox('<h3>Info&amp;OSC</h3><p>Valeurs envoyées en sortie DMX, mises à jour toutes les 0,5 s : cues, faders, OSC et blob, avec les submasters en HTP (la valeur la plus haute l\'emporte).</p><p><b>OSC-port8888</b></p><p>/dmxChannel %canal(1-512) %valeur(0-255) %temps(ms)<br>/dmxChannel/scaleOne/%canal %pas<br>/dmx/channel/%canal %valeur(0.0-1.0)<br>/dmx/universe %blob — univers complet (512 octets au plus)</p><p>/memory/recall cueN — /BOITADMX/go<br>/subMaster/... et /subStick/... : voir la page Submaster (Info&amp;OSC)</p><p><b>Forward</b> : l\'univers de sortie est recopié en /dmx/universe %blob sur le port 8888 des adresses choisies (8 au plus), 25 fois par seconde au plus quand il change, et au moins une fois par seconde.</p><div class="close"><button type="button" data-act="closeModal">Close</button></div>')); },
+  modalFwd() { web.modal(modalBox('<h3>Forward /dmx/universe</h3><p class="osc">Adresses IP des boîtes qui reçoivent l\'univers (BOITADMX, PixLed…), une par ligne ou séparées par des virgules, 8 au plus. Port 8888. Pas l\'adresse de cette boîte.</p><textarea id="fwdIps" placeholder="192.168.1.50">' + esc(X.fwdIPs.join("\n")) + '</textarea><label class="switch"><input type="checkbox" id="fwdOn"' + (X.fwdOn ? " checked" : "") + '> Actif</label><div class="close"><button type="button" data-act="setForward">Save</button> <button type="button" data-act="closeModal">Close</button></div><div class="osc" id="fwdMsg"></div>')); },
+  setForward() {
+    const ips = $("fwdIps").value, on = $("fwdOn").checked;
+    let msg;
+    if (!setForwardConfig(ips, on)) msg = "Adresse invalide, adresse de cette boîte ou plus de 8 adresses";
+    else if (on && !X.fwdIPs.length) msg = "Renseigner une adresse IP pour activer le forward";
+    else { msg = forwardStatusText(); const st = $("fwdStatus"); if (st) st.textContent = msg; }
+    $("fwdMsg").textContent = msg; renderAllSoon();
+  },
+  modalInfoMem() { web.modal(modalBox('<h3>Info&amp;OSC</h3><div class="notice"><b>Enregistrer une mémoire</b><ol><li>Régler les canaux (Faders DMX, OSC, submasters) et leur temps.</li><li>Save (vert), puis la cue à enregistrer. Delete (rouge), puis la cue à effacer. Un second clic sur Save ou Delete annule.</li><li>Clic sur une cue : rappel. Go : cue suivante. autostart : rappelée au démarrage de la boîte.</li></ol></div><p>16 cues et la cue autostart. Une cue garde, pour chacun des 512 canaux, la valeur envoyée et le temps de transition.</p><p><b>OSC-port8888</b></p><p>/memory/recall %nom — cue1 à cue16 ou autostart<br>/BOITADMX/go — cue suivante</p><div class="close"><button type="button" data-act="closeModal">Close</button></div>')); },
+  modeSave() { opMode = opMode === "save" ? "" : "save"; X.refreshCues(); },
+  modeDelete() { opMode = opMode === "delete" ? "" : "delete"; X.refreshCues(); },
+  cue(el) { const c = +el.dataset.cue, f = cueFileName(c); if (opMode === "delete") { SIM.fs.remove(f); } else if (opMode === "save") saveMemoryFile(f); else loadMemoryFile(f); opMode = ""; X.refreshCues(); },
+  go() { goMemory(); X.refreshCues(); },
+  applyTimeToAll() { const t = toInt($("timeRange").value); setAllChannelTimes(t * 1000); document.querySelectorAll('#faders label[id^="t"]').forEach(l => { l.innerText = "t " + t + "s"; }); },
+  modalSetup() { setupPage = X.subPage; web.modal(modalBox(setupHtml(setupPage))); },
+  setupPrev() { setupPage = (setupPage + 6) % 8 + 1; web.modal(modalBox(setupHtml(setupPage))); },
+  setupNext() { setupPage = setupPage % 8 + 1; web.modal(modalBox(setupHtml(setupPage))); },
+  setRow(el) { setRow(+el.dataset.n); },
+  setAll() { for (let i = 1; i <= 8; i++) { const n = (setupPage - 1) * 8 + i; if ($("c" + n).value !== $("c" + n).defaultValue || $("m" + n).value !== $("m" + n).defaultValue || $("l" + n).checked !== $("l" + n).defaultChecked) setRow(n); } },
+  cleanPage() { for (let i = 1; i <= 8; i++) { const n = (setupPage - 1) * 8 + i; $("m" + n).value = ""; $("c" + n).value = ""; $("l" + n).checked = false; $("s" + n).innerText = ""; } },
+  closeSetup() { web.closeModal(); web.render(); },
+  modalInfoSub() { web.modal(modalBox('<h3>Info&amp;OSC</h3><p>64 submasters, 8 par page, en HTP avec les cues, les faders et le blob. LTP (case de Setup Sub) : la valeur du dernier submaster bougé est imposée. Time : fondu de chaque changement de valeur (0 à 25,5 s).</p><p><b>OSC-port8888</b></p><p>/subMaster/%n %valeur(0-255) [%temps(ms)] — n = 1 à 64<br>/subMaster/%n/scaleOne %pas<br>/subMaster/%n/flash %valeur(1-255) — 0 au relâchement<br>/subMaster/page %page(1-8)<br>/subMaster/time %temps(ms, 0-25500)<br>/subMaster/time/scaleOne %pas(0,1 s)</p><p>/subStick/%n/scaleOne %pas — n = 1 à 8, page courante<br>/subStick/%n/flash %valeur(1-255)<br>/subStick/%n %valeur [%temps]</p><p>/dmxChannel/scaleOne/%canal %pas</p><div class="close"><button type="button" data-act="closeModal">Close</button></div>')); },
+  playIndex(el) { const i = clamp(toInt(el.dataset.i), 1, 2999); if (X.single) sendCommand(0x08, (i >> 8) & 255, i & 255); else mp3PlayFile(i); },
+  folderLoop(el) { mp3PlayFolderLoop(toInt(el.dataset.f)); },
+  mp3refresh() { X.totalFiles = TOTAL; web.render(); },
+  mp3(el) { const c = el.dataset.c; ({ play: mp3Play, pause: mp3Pause, stop: mp3Stop, next: mp3Next, prev: mp3Prev, volup: () => mp3SetVolume(X.vol + 1), voldown: () => mp3SetVolume(X.vol - 1), shuffle: () => sendCommand(0x18, 0, 0) })[c](); }
+};
+let setupPage = 1;
+function setupHtml(p) {
+  let h = '<h3>Setup Sub ' + ((p - 1) * 8 + 1) + "-" + p * 8 + '</h3><div class="button-group"><button type="button" data-act="setupPrev">&lt; Page-</button><button type="button" data-act="cleanPage">Clean Page</button><button type="button" data-act="setupNext">Page+ &gt;</button></div><p class="osc">Nom (facultatif, 24 caractères au plus), canaux de chaque submaster (par exemple 1-12,20,33-40) et LTP, puis Set ou SetAll. Enregistré en mémoire.</p>';
+  for (let i = 0; i < 8; i++) { const s = (p - 1) * 8 + i, n = s + 1; h += '<div class="setup-row"><label for="c' + n + '">Sub ' + n + '</label><input type="text" class="name" id="m' + n + '" value="' + esc(X.subName[s] || "") + '" placeholder="Sub ' + n + '" maxlength="24"><input type="text" id="c' + n + '" value="' + subChannelList(s) + '" placeholder="1-12,20"><label class="ltp"><input type="checkbox" id="l' + n + '"' + (X.subLtp[s] ? " checked" : "") + '>LTP</label><button type="button" data-act="setRow" data-n="' + n + '">Set</button><span class="st" id="s' + n + '"></span></div>'; }
+  return h + '<div class="close"><button type="button" data-go="/device">Device</button> <button type="button" data-go="/pixpatch">PixPatch</button> <button type="button" data-act="closeSetup">Close</button> <button type="button" data-act="setAll">SetAll</button></div>';
+}
+function setRow(n) {
+  const s = n - 1, c = $("c" + n), m = $("m" + n), l = $("l" + n);
+  const nm = subNameClean(m.value); if ((X.subName[s] || "") !== nm) { X.subName[s] = nm || null; saveSubNames(); }
+  if (l.checked !== X.subLtp[s]) { X.subLtp[s] = l.checked; X.subVersion++; saveSubLtp(); }
+  if (!setSubChannelList(s, c.value)) { $("s" + n).innerText = "Liste invalide (ex. 1-12,20) ou mémoire pleine"; return; }
+  c.value = c.defaultValue = subChannelList(s); m.defaultValue = m.value; l.defaultChecked = l.checked; $("s" + n).innerText = "OK";
+}
+DEVICE.onInput = function (e) {
+  const t = e.target;
+  if (t.id === "timeRange") { X.uiTime = toInt(t.value); $("timeDisplay").innerText = t.value; }
+  else if (t.classList.contains("dmxf")) { const l = $("t" + t.dataset.ch); if (l) { l.innerText = "t " + $("timeRange").value + "s"; l.classList.add("active"); } }
+  else if (t.dataset.sub) { const n = +t.dataset.sub; dragging = n; $("v" + n).innerText = t.value; setSubTarget(n - 1, toInt(t.value), X.subTimeMs); }
+  else if (t.id === "rt") { draggingTime = true; $("vt").innerText = (toInt(t.value) / 10).toFixed(1) + " s"; }
+  else if (t.id === "volumeSlider") { $("volumeValue").innerText = t.value; mp3SetVolume(toInt(t.value)); }
+};
+DEVICE.onChange = function (e) {
+  const t = e.target;
+  if (t.classList.contains("dmxf")) setChannelTarget(+t.dataset.ch, toInt(t.value), toInt($("timeRange").value) * 1000);
+  else if (t.dataset.sub) dragging = -1;
+  else if (t.id === "rt") { draggingTime = false; setSubTime(100 * toInt(t.value)); }
+  else if (t.id === "singleCheckbox") X.single = t.checked;
+  else if (t.id === "eqSelect") { X.eq = clamp(toInt(t.value), 0, 5); sendCommand(0x07, 0, X.eq); }
+};
+DEVICE.onSubmit = function (e) {
+  if (e.target.dataset.form !== "hostname") return;
+  const clean = $("hostnameF").value.trim().replace(/[^A-Za-z0-9_-]/g, "");
+  if (clean.length < 1 || clean.length >= 32) return web.text("Hostname invalide : 1 a 31 caracteres, lettres/chiffres/-/_ uniquement", "/setHostname");
+  X.Hostname = clean; updateDeviceName(); SIM.fs.write("/hostname.txt", clean);
+  PAGES["/saved"] = () => '<div class="esp bx"><h1>Hostname sauvegarde</h1><p>Nouveau hostname : <b>' + esc(clean) + "</b></p><p>Redemarrage...</p></div>";
+  web.go("/saved"); SIM.reboot(1000);
+};
+// Flash de la page Submaster : appui / relâche
+document.addEventListener("pointerdown", e => { const b = e.target.closest && e.target.closest("[data-flash]"); if (b && SIM.online()) { b.dataset.on = "1"; setSubFlash(+b.dataset.flash - 1, 255); } });
+const flashUp = e => { document.querySelectorAll("[data-flash][data-on='1']").forEach(b => { b.dataset.on = ""; setSubFlash(+b.dataset.flash - 1, 0); }); };
+document.addEventListener("pointerup", flashUp); document.addEventListener("pointercancel", flashUp);
+
+/* ---------- panneaux du simulateur ---------- */
+function drawDMX() {
+  const cv = $("dmxCv"); if (!cv) return;
+  const ctx = cv.getContext("2d"), cw = 12, chh = 12; ctx.fillStyle = "#121518"; ctx.fillRect(0, 0, cv.width, cv.height);
+  for (let ch = 1; ch <= 512; ch++) { const v = X && SIM.power ? X.out[ch] : 0, x = ((ch - 1) % 32) * cw, y = Math.floor((ch - 1) / 32) * chh; ctx.fillStyle = "rgb(" + v + "," + v + "," + Math.min(255, v + 18) + ")"; ctx.fillRect(x + 1, y + 1, cw - 2, chh - 2); }
+  const bars = $("dmxBars"); if (bars && X) bars.innerHTML = Array.from({ length: 16 }, (_, i) => { const v = SIM.power ? X.out[i + 1] : 0; return '<div class="bar"><span style="height:' + Math.round(v / 255 * 100) + '%"></span><em>' + (i + 1) + "</em></div>"; }).join("");
+}
+DEVICE.flux = { control: { label: "control", color: "var(--f-control)", on: true }, broadcast: { label: "broadcast", color: "var(--f-broadcast)", on: true }, forward: { label: "forward", color: "var(--f-groupe)", on: true }, in: { label: "entrant", color: "var(--f-in)", on: true } };
+DEVICE.fileSize = p => SIM.flash.get(p).length;
+DEVICE.fileView = p => {
+  const c = SIM.flash.get(p);
+  if (/^\/(cue\d+|autostart)$/.test(p) && c.startsWith("BDX")) {
+    const b = strToBytes(c), used = [];
+    for (let ch = 1; ch <= 512; ch++) { const o = 516 + (ch - 1) * 4, v = b[3 + ch], t = b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24); if (v || t) used.push(ch + " = " + v + (t ? " (" + t + " ms)" : "")); }
+    return '<div class="why">' + esc(p) + " — fichier binaire de " + c.length + " octets : en-tête « BDX » + version 1, 512 valeurs, 512 temps (ms, 4 octets). Canaux non nuls ou avec un temps :</div><div style=\"font-family:var(--font-mono);font-size:12px\">" + (used.length ? used.slice(0, 120).map(esc).join(" · ") + (used.length > 120 ? " …" : "") : "tous à 0") + "</div>";
+  }
+  if (p === "/submasters.bin") { const lst = []; for (let s = 0; s < SUB_COUNT; s++) if (X.subCh[s]) lst.push("Sub " + (s + 1) + " : " + subChannelList(s)); return '<div class="why">/submasters.bin — en-tête « BSM1 » + 64 × 64 octets (un bit par canal). Listes enregistrées :</div><div style="font-family:var(--font-mono);font-size:12px">' + (lst.map(esc).join("<br>") || "aucune") + "</div>"; }
+  return null;
+};
+DEVICE.fileRoles = (p) => p === "/forward.txt" ? ["adresses de forward (virgules)", "actif (1/0)"] : p === "/hostname.txt" ? ["hostname"] : p === "/subtime.txt" ? ["fader Time (ms)"] : p === "/subltp.txt" ? ["LTP des 64 submasters (0/1)"] : p === "/subnames.txt" ? Array.from({ length: 64 }, (_, i) => "nom du Sub " + (i + 1)) : [];
+DEVICE.render = function () {
+  if (!X) return;
+  const wifi = !SIM.power ? '<span class="pill off">éteint</span>' : SIM.mode === "PORTAL" ? '<span class="pill warn">portail WiFiManager « ' + esc(X.Hostname) + " »</span>" : !SIM.ready ? '<span class="pill warn">démarrage (DFPlayer)</span>' : '<span class="pill on">réseau « ' + esc(SIM.wifiCreds.ssid) + " »</span>";
+  $("devInfo").innerHTML = "<dt>Wi-Fi</dt><dd>" + wifi + "</dd><dt>DEVICE_NAME</dt><dd>" + esc(X.DEVICE_NAME) + "</dd><dt>Firmware</dt><dd>" + VERSION + " (" + FIRMWARE_VARIANT + ")</dd><dt>control</dt><dd>" + X.IP_CIBLE[0] + ":" + X.OUT_PORT[0] + "</dd>"
+    + (WITH_DMX ? "<dt>cue active</dt><dd>" + (X.currentCue === 17 ? "autostart" : X.currentCue || "—") + "</dd><dt>forward</dt><dd>" + esc(forwardStatusText()) + "</dd><dt>Time subs</dt><dd>" + (X.subTimeMs / 1000).toFixed(1) + " s · page " + X.subPage + "</dd>" : "")
+    + (WITH_MP3 ? "<dt>volume</dt><dd>" + X.vol + " / 30</dd>" : "");
+  $("stateLine").textContent = !SIM.power ? "hors tension" : SIM.mode === "PORTAL" ? "portail WiFiManager" : !SIM.ready ? "attente du DFPlayer…" : SIM.STA_IP + " · écoute UDP 8888";
+  if (WITH_MP3) {
+    const d = X.df, el = d.state === "play" ? msNow() - d.started : d.state === "pause" ? d.pausedAt : 0, dur = trackDur(d.track);
+    $("dfState").innerHTML = '<div class="dfline"><b>' + (d.state === "play" ? "▶ lecture" : d.state === "pause" ? "❚❚ pause" : "■ arrêt") + "</b> · " + trackName(d.track) + " (" + d.track + "/" + TOTAL + ")" + (d.mode ? " · " + ({ single: "boucle piste", folder: "boucle dossier " + String(d.folder).padStart(2, "0"), shuffle: "aléatoire" })[d.mode] : "") + '</div><div class="prog"><span style="width:' + Math.min(100, el / dur * 100) + '%"></span></div><div class="dfline">volume ' + X.vol + " · égaliseur " + ["Normal", "Pop", "Rock", "Jazz", "Classic", "Bass"][X.eq] + '</div><div class="frames">' + (d.frames.length ? d.frames.map(f => "<div>" + f + "</div>").join("") : "aucune trame envoyée") + "</div>";
+  }
+  drawDMX();
+};
+DEVICE.init = function () {
+  if (WITH_MP3) { $("d1").addEventListener("pointerdown", e => { e.preventDefault(); $("d1").classList.add("pressed"); d1Fall(); }); const up = () => $("d1").classList.remove("pressed"); $("d1").addEventListener("pointerup", up); $("d1").addEventListener("pointerleave", up); setInterval(() => { if (X && X.df.state === "play" && !$("dfState").hidden) DEVICE.render(); }, 500); }
+  if (WITH_DMX) {
+    $("uniSend").onclick = () => { const u = new Array(512).fill(0); for (let i = 0; i < 16; i++) u[i] = Math.round(255 * (0.5 + 0.5 * Math.sin(Date.now() / 600 + i / 2))); SIM.receive("/dmx/universe", [bA(u)], SIM.pcIP(), 8888, SIM.ip()); };
+    $("addPeer").onclick = () => { if (!X) return; const t = X.fwdIPs.includes("192.168.1.52") ? X.fwdIPs : X.fwdIPs.concat("192.168.1.52"); setForwardConfig(t.join(","), true); web.render(); renderAll(); };
+  }
+};
+
+DEVICE.storeKey = "boitadmx-sim-v1";
+DEVICE.emptyLog = "Aucun message. Essayez /dmxChannel 1 255 2000.";
+DEVICE.chips = ["/dmxChannel 1 255 2000", "/dmxChannel 1 0 3000", "/dmx/channel/2 0.5", "/dmxChannel/scaleOne/3 20", "/subMaster/1 255", "/subMaster/1 0 4000", "/subMaster/1/flash 200", "/subMaster/1/flash 0", "/subMaster/time 1500", "/subStick/2 180", "/subMaster/page 2", "/memory/recall cue1", "/BOITADMX/go", "/memory/recall autostart", "/helloworld", "/dmx/universe blob:[255,128,64,32]"];
+
+initCommon();
+</script>
+</body>
+</html>

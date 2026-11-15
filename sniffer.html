@@ -1,0 +1,920 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulateur SNIFFER</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Établi de régie : appareil à gauche, son interface web au centre, le réseau à droite */
+  --bg: #e4e7ea;
+  --panel: #f7f8f9;
+  --ink: #1b2026;
+  --muted: #5d6670;
+  --line: #c9ced4;
+  --accent: #1f56c8;
+  --housing: #2c3136;
+  --f-isole: #1f56c8;
+  --f-control: #7a3fc4;
+  --f-groupe: #c46a12;
+  --f-broadcast: #0d8577;
+  --f-dev: #2f7d32;
+  --f-in: #5d6670;
+  --err: #b3261e;
+  --font-display: "IBM Plex Sans Condensed", "Arial Narrow", sans-serif;
+  --font-body: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.45; }
+button, input, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+code { font-family: var(--font-mono); font-size: .92em; }
+
+header.top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; padding: 16px 20px 6px; }
+header.top h1 { font-family: var(--font-display); font-size: 26px; margin: 0; letter-spacing: .01em; text-wrap: balance; }
+header.top .sub { color: var(--muted); font-size: 14px; }
+.hints { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 0 20px 12px; color: var(--muted); font-size: 13px; }
+.hints kbd { font-family: var(--font-mono); font-size: 12px; background: var(--panel); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; color: var(--ink); }
+
+main.bench { display: grid; gap: 16px; padding: 0 20px 24px; grid-template-columns: minmax(280px, 340px) minmax(320px, 400px) minmax(360px, 1fr); align-items: start; }
+@media (max-width: 1180px) { main.bench { grid-template-columns: minmax(280px, 1fr) minmax(320px, 1fr); } .col-osc { grid-column: 1 / -1; } }
+@media (max-width: 720px) { main.bench { grid-template-columns: 1fr; padding: 0 16px 24px; } header.top, .hints { padding-left: 16px; padding-right: 16px; } }
+
+.col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+.card h2 { font-family: var(--font-display); font-size: 17px; margin: 0 0 10px; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.card h2 small { font-family: var(--font-body); font-weight: 400; font-size: 12px; color: var(--muted); }
+
+.housing { background: linear-gradient(160deg, #363c42, var(--housing) 60%); border-radius: 22px; padding: 18px 14px 16px; color: #e8ecef; box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 6px 14px rgba(0,0,0,.18); position: relative; }
+.housing .brand { font-family: var(--font-display); letter-spacing: .22em; font-size: 12px; color: #aab3bb; text-align: center; margin-bottom: 14px; }
+.housing.off .live { opacity: .4; }
+.housing .state-line { margin-top: 12px; font-family: var(--font-mono); font-size: 12px; color: #c9d0d6; text-align: center; min-height: 18px; }
+.lbl { font-size: 11px; color: #aab3bb; text-align: center; font-family: var(--font-mono); }
+.hbtn { width: 58px; height: 58px; border-radius: 50%; border: none; cursor: pointer; touch-action: none;
+  background: radial-gradient(circle at 40% 35%, #f3f5f6, #b9c0c6 75%); box-shadow: 0 4px 0 #7e868d, 0 6px 10px rgba(0,0,0,.35); }
+.hbtn.pressed { transform: translateY(3px); box-shadow: 0 1px 0 #7e868d, 0 2px 4px rgba(0,0,0,.35); }
+.toggle { display: inline-flex; border: 1px solid #586068; border-radius: 8px; overflow: hidden; }
+.toggle button { background: #3a4046; border: none; color: #c9d0d6; padding: 5px 12px; cursor: pointer; font-family: var(--font-mono); font-size: 12px; }
+.toggle button[aria-pressed="true"] { background: #e8ecef; color: #1b2026; }
+
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; font-size: 13px; margin: 0; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; font-family: var(--font-mono); font-size: 12.5px; overflow-wrap: anywhere; }
+.pill { display: inline-block; font-size: 11.5px; font-family: var(--font-mono); padding: 1px 7px; border-radius: 99px; border: 1px solid currentColor; }
+.pill.on { color: var(--f-broadcast); } .pill.off { color: var(--muted); } .pill.warn { color: var(--f-groupe); }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.btn { background: var(--accent); color: #fff; border: 1px solid var(--accent); border-radius: 6px; padding: 6px 12px; cursor: pointer; font-size: 14px; }
+.btn.ghost { background: transparent; color: var(--accent); }
+.btn.danger { background: transparent; color: var(--err); border-color: var(--err); }
+.btn.small { padding: 3px 9px; font-size: 13px; }
+label.check { display: flex; gap: 8px; align-items: flex-start; font-size: 13.5px; }
+label.check input { margin-top: 3px; }
+.note { font-size: 12.5px; color: var(--muted); margin: 8px 0 0; }
+.field { display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
+.field input, .field select { padding: 5px 7px; border: 1px solid var(--line); border-radius: 6px; background: #fff; font-family: var(--font-mono); font-size: 13px; }
+
+/* Téléphone */
+.phone { background: #15181b; border-radius: 30px; padding: 12px 10px 14px; box-shadow: 0 8px 18px rgba(0,0,0,.2); }
+.addr { display: flex; align-items: center; gap: 6px; background: #2a2f34; color: #d8dde2; border-radius: 10px; padding: 5px 8px; font-family: var(--font-mono); font-size: 12px; margin-bottom: 8px; }
+.addr button { background: none; border: none; color: #d8dde2; cursor: pointer; padding: 0 4px; font-size: 14px; }
+.addr .url { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.screen { position: relative; border-radius: 14px; overflow: hidden; height: 620px; background: #fff; }
+.screen .scroll { position: absolute; inset: 0; overflow-y: auto; }
+.phone-caption { color: #9aa3ab; font-size: 12px; text-align: center; margin-top: 8px; }
+.esp { min-height: 620px; }
+.esp.plain { background: #fff; text-align: left; font-family: "Times New Roman", serif; padding: 10px; color: #000; white-space: pre-wrap; }
+.esp.portal { background: #fff; font-family: verdana, sans-serif; text-align: center; padding: 10px; color: #000; }
+.esp.portal h1, .esp.portal h3 { font-weight: normal; }
+.esp.portal input { display: block; width: 100%; padding: 6px; margin: 4px 0 8px; border: 1px solid #ccc; border-radius: 4px; }
+.esp.portal button.wm { background: #1fa3ec; color: #fff; border: 0; border-radius: 4px; width: 100%; padding: 9px; font-size: 15px; margin: 6px 0; cursor: pointer; }
+.esp.portal .net { display: block; text-align: left; color: #1fa3ec; padding: 4px 0; cursor: pointer; background: none; border: none; font-size: 15px; }
+.esp.dead { background: #f1f1f1; color: #555; font-family: var(--font-body); padding: 40px 18px; }
+.esp.dead h1 { font-size: 18px; }
+
+.dlg-back { position: absolute; inset: 0; background: rgba(0,0,0,.35); display: flex; align-items: flex-start; justify-content: center; padding-top: 70px; z-index: 5; }
+.dlg { background: #fff; border-radius: 12px; width: 86%; padding: 16px 16px 12px; box-shadow: 0 8px 24px rgba(0,0,0,.3); font-family: var(--font-body); font-size: 14px; text-align: left; color: #000; }
+.dlg .from { font-weight: 600; margin-bottom: 8px; font-size: 13px; }
+.dlg .act { text-align: right; margin-top: 12px; display: flex; justify-content: flex-end; gap: 6px; }
+.dlg .act button { background: var(--accent); color: #fff; border: 1px solid var(--accent); border-radius: 99px; padding: 5px 18px; cursor: pointer; }
+.dlg .act button.sec { background: #fff; color: var(--accent); }
+.dlg pre { max-height: 300px; overflow: auto; background: #f3f4f6; border-radius: 6px; padding: 8px; font-size: 11.5px; font-family: var(--font-mono); white-space: pre-wrap; }
+
+/* OSC */
+.tabs { display: flex; flex-wrap: wrap; gap: 2px; border-bottom: 1px solid var(--line); margin: -4px -14px 12px; padding: 0 10px; }
+.tabs button { background: none; border: none; border-bottom: 2px solid transparent; padding: 7px 10px; cursor: pointer; color: var(--muted); font-weight: 500; }
+.tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+.tabs .count { font-family: var(--font-mono); font-size: 11px; color: var(--muted); margin-left: 3px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 12.5px; margin-bottom: 8px; }
+.legend label { display: flex; align-items: center; gap: 5px; }
+.dot { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
+.log { height: 470px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; background: #fff; font-family: var(--font-mono); font-size: 12px; }
+.log table { border-collapse: collapse; width: 100%; }
+.log td { padding: 4px 8px; border-bottom: 1px solid #eef0f2; vertical-align: top; }
+.log td.t { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.log td.f { white-space: nowrap; }
+.log td.f span { display: inline-block; padding: 0 6px; border-radius: 4px; color: #fff; font-size: 11px; }
+.log td.d { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.log td.a { overflow-wrap: anywhere; }
+.log .args { color: var(--muted); }
+.log .args b { color: var(--ink); font-weight: 600; }
+.log .args i { font-style: normal; font-size: 10px; color: var(--f-groupe); margin-right: 1px; }
+.log .empty { padding: 30px; text-align: center; color: var(--muted); font-family: var(--font-body); }
+.log tr.lost td { color: var(--err); }
+.serial { height: 470px; overflow: auto; border-radius: 8px; background: #101418; color: #cfe3cf; font-family: var(--font-mono); font-size: 12px; padding: 8px 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.sendbox { display: flex; gap: 8px; }
+.sendbox input { flex: 1; min-width: 0; font-family: var(--font-mono); font-size: 13px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+.sendbox select { font-family: var(--font-mono); font-size: 12px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.chips button { font-family: var(--font-mono); font-size: 11.5px; background: #fff; border: 1px solid var(--line); border-radius: 99px; padding: 3px 9px; cursor: pointer; }
+.chips button:hover { border-color: var(--accent); color: var(--accent); }
+.from-line { font-size: 12.5px; color: var(--muted); margin: 0 0 8px; }
+.files { width: 100%; border-collapse: collapse; font-size: 13px; }
+.files th { text-align: left; font-weight: 500; color: var(--muted); border-bottom: 1px solid var(--line); padding: 4px 6px; font-size: 12px; }
+.files td { padding: 5px 6px; border-bottom: 1px solid #e3e6e9; font-family: var(--font-mono); font-size: 12.5px; overflow-wrap: anywhere; }
+.files td.n { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+.files button { font-size: 12px; background: none; border: 1px solid var(--line); border-radius: 5px; padding: 1px 7px; cursor: pointer; }
+.fileview { margin-top: 10px; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-family: var(--font-mono); font-size: 12px; white-space: pre; overflow: auto; max-height: 300px; }
+.fileview ol { margin: 0; padding-left: 38px; } .fileview li::marker { color: var(--muted); }
+.fileview .why { color: var(--muted); font-family: var(--font-body); white-space: normal; margin-bottom: 4px; }
+.fileview .role { color: var(--muted); }
+.peer { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: #fff; display: grid; gap: 4px; font-size: 13px; }
+.peer + .peer { margin-top: 8px; }
+.peer .nm { font-family: var(--font-mono); font-size: 12.5px; overflow-wrap: anywhere; }
+.mini { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.mini th, .mini td { text-align: left; padding: 4px 6px; border-bottom: 1px solid #e3e6e9; vertical-align: top; }
+.mini th { color: var(--muted); font-weight: 500; font-size: 12px; }
+.mini td { font-family: var(--font-mono); overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+.card .toggle { border-color: var(--line); }
+.card .toggle button { background: #fff; color: var(--ink); }
+.card .toggle button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+#modalHost { position: absolute; inset: 0; z-index: 4; }
+#modalHost[hidden] { display: none; }
+
+.board { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center; }
+.chip { background: #1d3b2a; border: 1px solid #2f5c42; border-radius: 6px; padding: 10px; font-family: var(--font-mono); font-size: 11px; color: #9fd3b0; line-height: 1.6; }
+.sw { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.led { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #59626a; margin-right: 6px; vertical-align: middle; }
+.led.on { background: #5be37d; box-shadow: 0 0 6px #5be37d; }
+.led.blink { animation: blink .25s 1; }
+@keyframes blink { from { background: #fff; } }
+/* Pages du firmware (styles d'origine) */
+.esp.sn { background: #f5f6f8; font-family: Arial, Helvetica, sans-serif; color: #1f2937; font-size: 13px; }
+.esp.sn .container { max-width: 1000px; margin: 0 auto; padding: 10px; }
+.esp.sn .toolbar { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; justify-content: center; }
+.esp.sn .btn { padding: 5px 9px; border: 1px solid #cbd5e1; background: #fff; border-radius: 8px; cursor: pointer; font-size: 12px; color: #1f2937; }
+.esp.sn .card { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 10px; }
+.esp.sn table { border-collapse: collapse; width: 100%; font-size: 11px; }
+.esp.sn th, .esp.sn td { border: 1px solid #374151; padding: 4px; }
+.esp.sn td { background: #cfd8dc; color: #2d2d2d; }
+.esp.sn .status { font-size: 11px; opacity: .8; }
+.esp.sn footer { margin-top: 14px; font-size: 11px; color: #6b7280; text-align: center; }
+.esp.sn select { padding: 4px 8px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; }
+.esp.sn pre { white-space: pre-wrap; font-size: 10px; overflow-wrap: anywhere; }
+.esp.sn .col2 { display: block; width: auto !important; padding: 4px 0 !important; }
+.esp.sn h2 { font-size: 17px; }
+.esp.sn a { color: #1a0dab; cursor: pointer; }
+.esp.raw { background: #fff; font-family: "Times New Roman", serif; font-size: 14px; color: #000; padding: 8px; }
+.esp.raw input[type=text], .esp.raw textarea, .esp.raw select { font-family: inherit; font-size: 13px; max-width: 100%; box-sizing: border-box; }
+.esp.raw textarea { width: 100%; font-family: monospace; }
+.esp.raw h2 { font-size: 20px; } .esp.raw h3 { font-size: 16px; }
+.esp.raw a { color: #1a0dab; cursor: pointer; text-decoration: underline; }
+.esp.raw code { font-size: 12px; }
+.esp.raw .btn { padding: 4px 8px; margin: 2px; }
+.esp.raw .toolbar { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
+.esp.ql { background: #f5f6f8; font-family: Arial, Helvetica, sans-serif; color: #1f2937; padding: 12px; }
+.esp.ql .grid { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.esp.ql .btn { padding: 10px 14px; border: 1px solid #cbd5e1; background: #fff; border-radius: 10px; cursor: pointer; font-size: 14px; min-width: 140px; }
+.esp.ql a { color: #1a0dab; cursor: pointer; }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Simulateur SNIFFER</h1>
+  <span class="sub">Firmware sniffer-v0b24 reproduit dans le navigateur : découverte des appareils, séquences OSC, QuickLink, sur un petit réseau virtuel.</span>
+</header>
+<div class="hints"><span>Le SNIFFER écoute les ports 8888 et 8889. Trois appareils virtuels (onglet Réseau) répondent à /helloworld et à /memory/recall comme les vrais.</span></div>
+
+<main class="bench">
+  <section class="col" aria-label="Appareil">
+    <div class="housing" id="housing">
+      <div class="brand">SNIFFER OSC</div>
+      <div class="board live">
+        <div class="chip" id="chipInfo">ESP8266</div>
+        <div class="sw">
+          <div class="toggle" role="group" aria-label="Sélecteur Wi-Fi"><button type="button" id="swAP" aria-pressed="false">AP</button><button type="button" id="swSTA" aria-pressed="true">STA</button></div>
+          <div class="lbl">D7 · D6 · D5</div>
+        </div>
+      </div>
+      <div class="state-line" id="stateLine"></div>
+    </div>
+    <div class="card">
+      <h2>Alimentation <small>vue schématique</small></h2>
+      <dl class="kv" id="devInfo"></dl>
+      <div class="row" style="margin-top:12px">
+        <button class="btn" id="reboot">Redémarrer</button>
+        <button class="btn ghost" id="powerOff">Éteindre</button>
+      </div>
+            <p class="note">Le sélecteur AP / STA est lu au démarrage : changez-le puis redémarrez. Mémoires conservées dans la flash (LittleFS, 1 Mo simulé).</p>
+    </div>
+    <div class="card">
+      <h2>Lecteur de séquence <small>updateSequencePlayer()</small></h2>
+      <div id="playerBox"></div>
+    </div>
+  </section>
+
+  <section class="col" aria-label="Interface web de l'appareil">
+    <div class="phone">
+      <div class="addr"><button id="navBack" aria-label="Page précédente">‹</button><span class="url" id="url"></span><button id="navReload" aria-label="Recharger la page">↻</button></div>
+      <div class="screen"><div class="scroll" id="espScroll"><div id="espView"></div></div><div id="dlgHost"></div></div>
+      <div class="phone-caption" id="phoneCaption"></div>
+    </div>
+  </section>
+
+  <section class="col col-osc" aria-label="Réseau OSC">
+    <div class="card">
+      <h2>Envoyer de l'OSC à l'appareil <small>UDP 8888 et 8889</small></h2>
+      <p class="from-line" id="fromLine"></p>
+      
+      <form class="sendbox" id="sendForm">
+        <select id="oscPort" aria-label="Port de destination"><option>8888</option><option>8889</option></select>
+        <input id="oscInput" autocomplete="off" spellcheck="false" aria-label="Message OSC à envoyer" placeholder="/memory/recall autostart">
+        <button class="btn" type="submit">Envoyer</button>
+      </form>
+      <div class="chips" id="chips"></div>
+      
+    </div>
+    <div class="card">
+      <div class="tabs" role="tablist">
+        <button role="tab" aria-selected="true" data-tab="mon">Moniteur OSC<span class="count" id="cntMon"></span></button>
+        <button role="tab" aria-selected="false" data-tab="net">Réseau<span class="count" id="cntNet"></span></button>
+        <button role="tab" aria-selected="false" data-tab="ser">Moniteur série</button>
+        <button role="tab" aria-selected="false" data-tab="fs">Mémoire flash<span class="count" id="cntFs"></span></button>
+      </div>
+      <div data-panel="mon">
+        <div class="legend" id="legend"></div>
+        <div class="log" id="log"></div>
+        <div class="row" style="margin-top:8px"><button class="btn ghost" id="clearLog">Vider le moniteur</button><span class="note" style="margin:0">Le plus récent en haut. Destinations et ports tels que le firmware les utilise.</span></div>
+      </div>
+            <div data-panel="net" hidden>
+        <p class="note" style="margin:0 0 10px">Appareils virtuels sur le même réseau que le SNIFFER. Ils répondent au scan après 50 ms à 5 s (comme le firmware) et confirment un <code>/memory/recall</code> par <code>…/read/memory</code>.</p>
+        <div id="peers"></div>
+      </div>
+      <div data-panel="ser" hidden>
+        <div class="serial" id="serial"></div>
+        <div class="row" style="margin-top:8px"><button class="btn ghost" id="clearSerial">Vider</button><span class="note" style="margin:0">Ce que l'appareil écrit sur son port USB à 115 200 bauds.</span></div>
+      </div>
+      <div data-panel="fs" hidden>
+        <table class="files" id="files"></table>
+        <div id="fileView"></div>
+        <div class="row" style="margin-top:12px"><button class="btn danger" id="wipeFlash">Effacer toute la flash</button><span class="note" style="margin:0">Remet l'appareil à neuf (fichiers, hostname, identifiants Wi-Fi). Conservé dans ce navigateur.</span></div>
+      </div>
+    </div>
+  </section>
+</main>
+<script>
+"use strict";
+/* =====================================================================
+   Base commune des simulateurs hardwareOSC : flash, Wi-Fi, OSC, réseau
+   virtuel, téléphone (interface web), moniteurs. Chaque appareil fournit
+   l'objet DEVICE (voir les fichiers dev-*.js).
+   ===================================================================== */
+const DEVICE = {};
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const toInt = s => { const n = parseInt(String(s).trim(), 10); return isNaN(n) ? 0 : n; };
+function reader(content) { const lines = String(content).split("\n"); let i = 0; return { next() { return i < lines.length ? lines[i++] : ""; }, rest() { const r = lines.slice(i).join("\n"); i = lines.length; return r; }, eof() { return i >= lines.length; } }; }
+function A(t, v) { return { t, v }; }
+const iA = v => A("i", v | 0), sA = v => A("s", String(v)), fA = v => A("f", +v), bA = bytes => A("b", bytes);
+const isStr = (a, i) => !!a[i] && a[i].t === "s";
+const isNum = (a, i) => !!a[i] && (a[i].t === "i" || a[i].t === "f");
+const argInt = (a, i) => !a[i] ? 0 : a[i].t === "f" ? Math.trunc(a[i].v) : a[i].t === "i" ? a[i].v : 0;
+const getStr = (a, i) => isStr(a, i) ? a[i].v : null;
+const filterSpecialCharacters = s => String(s).replace(/[^A-Za-z0-9_-]/g, "");
+const isInteger = s => /^[+-]?\d+$/.test(s);
+const validIP = s => /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.test(String(s)) && String(s).split(".").every(x => +x <= 255);
+function isValidHostname(hn) { return hn.length >= 1 && hn.length <= 32 && hn[0] !== "-" && hn[hn.length - 1] !== "-" && /^[A-Za-z0-9-]+$/.test(hn); }
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const rnd = n => Math.floor(Math.random() * Math.max(0, n));   // random(n) Arduino : 0..n-1
+
+const SIM = {
+  STA_IP: "192.168.1.42", AP_IP: "192.168.4.1", PC_IP: "192.168.1.10",
+  flash: new Map(), wifiCreds: { ssid: "Régie" }, extra: {},
+  power: false, mode: "OFF", ready: true,  // STA | AP | PORTAL | OFF ; ready = serveurs démarrés
+  rows: [], serialLines: [], peers: [], timers: [],
+  ip() { return this.mode === "STA" ? this.STA_IP : this.AP_IP; },
+  pcIP() { return this.mode === "STA" ? this.PC_IP : "192.168.4.2"; },
+  bcast() { return this.mode === "STA" ? "255.255.255.255" : "192.168.4.255"; },
+  online() { return this.power && this.ready && (this.mode === "STA" || this.mode === "AP"); },
+
+  /* ----- stockage ----- */
+  load() {
+    try {
+      const raw = localStorage.getItem(DEVICE.storeKey);
+      if (raw) { const o = JSON.parse(raw); this.flash = new Map(o.flash || []); this.wifiCreds = o.wifiCreds === undefined ? { ssid: "Régie" } : o.wifiCreds; this.extra = o.extra || {}; }
+    } catch (e) {}
+  },
+  save() {
+    try { localStorage.setItem(DEVICE.storeKey, JSON.stringify({ flash: [...this.flash], wifiCreds: this.wifiCreds, extra: this.extra })); } catch (e) {}
+    renderFiles();
+  },
+  fs: {
+    read(p) { return SIM.flash.get(p); },
+    exists(p) { return SIM.flash.has(p); },
+    write(p, c) { SIM.flash.delete(p); SIM.flash.set(p, String(c)); SIM.save(); },
+    remove(p) { const had = SIM.flash.delete(p); SIM.save(); return had; },
+    list(prefix) { return [...SIM.flash.keys()].filter(p => p.startsWith(prefix || "/")); },
+    used() { let n = 0; for (const v of SIM.flash.values()) n += v.length; return n; }
+  },
+
+  /* ----- temporisations (annulées à chaque redémarrage) ----- */
+  later(fn, ms) { const id = setTimeout(() => { SIM.timers = SIM.timers.filter(x => x !== id); fn(); }, ms); this.timers.push(id); return id; },
+  every(fn, ms) { const id = setInterval(fn, ms); this.timers.push(id); return id; },
+  clearTimers() { this.timers.forEach(id => { clearTimeout(id); clearInterval(id); }); this.timers = []; },
+
+  /* ----- journaux ----- */
+  serial(s) { this.serialLines.push(String(s)); if (this.serialLines.length > 800) this.serialLines.splice(0, this.serialLines.length - 800); renderSerialSoon(); },
+  logOut(flux, ip, port, addr, args, note) {
+    this.rows.unshift({ t: now(), flux, dest: ip + ":" + port, addr, args, note });
+    if (this.rows.length > 500) this.rows.length = 500;
+    renderLogSoon();
+  },
+  logIn(addr, args, from, port, lost, note) {
+    this.rows.unshift({ t: now(), flux: "in", dest: from + " → :" + port, addr, args, lost, note });
+    if (this.rows.length > 500) this.rows.length = 500;
+    renderLogSoon();
+  },
+
+  /* ----- envoi OSC : journal + remise aux appareils virtuels du réseau ----- */
+  send(flux, ip, port, addr, args, note) {
+    if (!this.online()) return;
+    this.logOut(flux, ip, port, addr, args, note);
+        const bc = ip.endsWith(".255");
+    this.peers.forEach(p => { if (p.online && p.listen && (bc || p.ip === ip) && p.listen.includes(port)) setTimeout(() => p.recv(addr, args, SIM.ip(), port), 3); });
+  },
+  /* ----- réception OSC (depuis l'ordinateur ou un appareil virtuel) ----- */
+  receive(addr, args, fromIp, port, toIp) {
+    if (!this.online() || (toIp && !toIp.endsWith(".255") && toIp !== this.ip())) {
+      if (fromIp === SIM.pcIP()) this.logIn(addr, args, fromIp, port, true);
+      return;
+    }
+    if (DEVICE.ports && !DEVICE.ports.includes(port)) return;
+    this.logIn(addr, args, fromIp, port, false);
+    DEVICE.onOSC(addr, args, fromIp, port);
+    renderAllSoon();
+  },
+
+  /* ----- démarrage ----- */
+  boot() {
+    this.clearTimers(); web.dlg = []; web.closeModal();
+    this.power = true; this.ready = true; this.serialLines.length = 0;
+    DEVICE.boot();
+    web.history = [];
+    web.go(this.mode === "PORTAL" ? "/portal" : "/", true);
+    renderAll();
+  },
+  reboot(ms) { this.power = false; this.mode = "OFF"; this.clearTimers(); if (DEVICE.onPowerOff) DEVICE.onPowerOff(); web.render(); renderAll(); setTimeout(() => this.boot(), ms || 900); },
+  powerOff() { this.power = false; this.mode = "OFF"; this.clearTimers(); web.dlg = []; if (DEVICE.onPowerOff) DEVICE.onPowerOff(); web.render(); renderAll(); },
+  wifiManagerReset() { this.wifiCreds = null; this.save(); this.serial("WiFiManager : identifiants effacés, redémarrage…"); this.reboot(700); },
+  // WiFiManager.autoConnect : réseau enregistré → STA, sinon portail
+  autoConnect(portalName) {
+    if (this.wifiCreds) { this.mode = "STA"; this.serial("*wm:AutoConnect"); this.serial("*wm:Connecting to SAVED AP: " + this.wifiCreds.ssid); this.serial("*wm:STA IP Address: " + this.STA_IP); return true; }
+    this.mode = "PORTAL"; this.portalName = portalName;
+    this.serial("*wm:AutoConnect"); this.serial("*wm:No wifi saved, skipping"); this.serial("*wm:StartAP with SSID: " + portalName); this.serial("*wm:AP IP address: " + this.AP_IP);
+    return false;
+  }
+};
+function now() { const d = new Date(); return d.toLocaleTimeString("fr-FR", { hour12: false }) + "." + String(d.getMilliseconds()).padStart(3, "0"); }
+
+/* ----- analyse d'une ligne OSC tapée : /adresse arg1 "texte avec espaces" 0.5 ----- */
+function parseOSC(text) {
+  const toks = []; const re = /"([^"]*)"|'([^']*)'|(\S+)/g; let m;
+  while ((m = re.exec(text))) toks.push(m[1] !== undefined ? { q: m[1] } : m[2] !== undefined ? { q: m[2] } : { r: m[3] });
+  if (!toks.length || toks[0].q !== undefined || !toks[0].r.startsWith("/")) return null;
+  const args = toks.slice(1).map(t => {
+    if (t.q !== undefined) return sA(t.q);
+    if (/^[+-]?\d+$/.test(t.r)) return iA(parseInt(t.r, 10));
+    if (/^[+-]?(\d+\.\d*|\.\d+)(e[+-]?\d+)?$/i.test(t.r)) return fA(parseFloat(t.r));
+    const b = /^blob:\[([\d,\s]*)\]$/.exec(t.r);
+    if (b) return bA(b[1].split(",").filter(x => x.trim() !== "").map(x => clamp(+x, 0, 255)));
+    return sA(t.r);
+  });
+  return { address: toks[0].r, args };
+}
+
+/* =====================================================================
+   Téléphone : navigateur simulé
+   ===================================================================== */
+const web = {
+  path: "/", history: [], dlg: [], textPage: "", urlOverride: null,
+  host() { return SIM.mode === "STA" ? SIM.STA_IP : SIM.AP_IP; },
+  go(path, replace) { if (!replace && this.path) this.history.push(this.path); this.path = path; this.urlOverride = null; this.closeModal(); this.render(); $("espScroll").scrollTop = 0; },
+  back() { if (this.history.length) { this.path = this.history.pop(); this.urlOverride = null; this.render(); } },
+  text(msg, url) { this.textPage = msg; this.go("/text"); if (url) { this.urlOverride = url; $("url").textContent = "http://" + this.host() + url; } },
+  alert(text, pre) { this.dlg.push({ kind: "alert", text, pre }); this.renderDlg(); },
+  confirm(text, ok, cancel) { this.dlg.push({ kind: "confirm", text, ok, cancel }); this.renderDlg(); },
+  prompt(text, def, done) { this.dlg.push({ kind: "prompt", text, def, done }); this.renderDlg(); },
+  modal(html) { $("modalHost").innerHTML = html; $("modalHost").hidden = false; },
+  closeModal() { const m = $("modalHost"); if (m) { m.innerHTML = ""; m.hidden = true; } },
+  render() {
+    const v = $("espView");
+    $("url").textContent = SIM.power ? "http://" + this.host() + (this.urlOverride || (this.path.startsWith("/portal") ? "/" : this.path)) : "—";
+    $("phoneCaption").textContent = !SIM.power ? "Appareil éteint ou en cours de démarrage."
+      : SIM.mode === "STA" ? "Téléphone connecté au réseau « " + SIM.wifiCreds.ssid + " », comme l'appareil."
+      : SIM.mode === "AP" ? "Téléphone connecté au point d'accès « " + DEVICE.apSSID() + " » (mot de passe : " + (DEVICE.apPass || "password") + ")."
+      : "Téléphone connecté au portail « " + SIM.portalName + " » (mot de passe : " + (DEVICE.portalPass || "password") + ").";
+    if (!SIM.power || !SIM.ready) { v.innerHTML = '<div class="esp dead"><h1>Ce site est inaccessible</h1><p>' + esc(this.host()) + " n'a pas répondu.</p></div>"; this.renderDlg(); return; }
+    const p = this.path.split("?")[0];
+    let html;
+    if (p === "/text") html = '<div class="esp plain">' + esc(this.textPage) + "</div>";
+    else if (p === "/portal") html = portalPage();
+    else if (p === "/portal/wifi") html = portalWifiPage();
+    else if (DEVICE.pages[p]) html = DEVICE.pages[p](this.path);
+    else html = '<div class="esp plain">404: Page Not Found</div>';
+    v.innerHTML = html;
+    if (DEVICE.afterRender) DEVICE.afterRender(p);
+    this.renderDlg();
+  },
+  renderDlg() {
+    const host = $("dlgHost");
+    if (!this.dlg.length) { host.innerHTML = ""; return; }
+    const d = this.dlg[0];
+    let body = "<div>" + esc(d.text) + "</div>" + (d.pre !== undefined ? "<pre>" + esc(d.pre) + "</pre>" : "");
+    if (d.kind === "prompt") body += '<input id="dlgInput" style="width:100%;margin-top:8px;padding:6px;font:inherit" value="' + esc(d.def == null ? "" : d.def) + '">';
+    let act = d.kind === "confirm" || d.kind === "prompt" ? '<button type="button" class="sec" data-dlg="cancel">Annuler</button><button type="button" data-dlg="ok">OK</button>'
+      : (d.pre !== undefined ? '<button type="button" class="sec" data-dlg="copy">Copier</button>' : "") + '<button type="button" data-dlg="ok">OK</button>';
+    host.innerHTML = '<div class="dlg-back"><div class="dlg" role="dialog" aria-modal="true"><div class="from">' + esc(this.host()) + " indique</div>" + body + '<div class="act">' + act + "</div></div></div>";
+    host.querySelector("[data-dlg=ok]").focus();
+  }
+};
+function portalPage() {
+  return '<div class="esp portal"><h1>' + esc(SIM.portalName) + '</h1><h3>WiFiManager</h3><div style="max-width:260px;margin:0 auto">'
+    + '<button type="button" class="wm" data-go="/portal/wifi">Configure WiFi</button><button type="button" class="wm" data-sys="portalExit">Exit</button></div>'
+    + '<p style="font-size:12px;color:#666;margin-top:20px">Portail ouvert parce qu\'aucun réseau n\'est enregistré (premier démarrage, ou après « restart Access Point » / /restartAP).</p></div>';
+}
+function portalWifiPage() {
+  return '<div class="esp portal"><h3>Réseaux disponibles</h3><div style="max-width:260px;margin:0 auto;text-align:left">'
+    + ["Régie", "Plateau-5G", "Theatre-Public"].map(n => '<button type="button" class="net" data-ssid="' + n + '">' + n + "</button>").join("")
+    + '<label for="wmS">SSID</label><input id="wmS" value="Régie"><label for="wmP">Mot de passe</label><input id="wmP" type="password" value="regie2026">'
+    + '<button type="button" class="wm" data-sys="portalSave">Save</button></div></div>';
+}
+
+/* =====================================================================
+   Rendu des panneaux communs
+   ===================================================================== */
+let _rl = 0, _rs = 0, _ra = 0;
+function renderLogSoon() { if (!_rl) _rl = requestAnimationFrame(() => { _rl = 0; renderLog(); }); }
+function renderSerialSoon() { if (!_rs) _rs = requestAnimationFrame(() => { _rs = 0; renderSerial(); }); }
+function renderAllSoon() { if (!_ra) _ra = requestAnimationFrame(() => { _ra = 0; renderAll(); }); }
+function fmtArg(a) {
+  if (a.t === "b") return "<i>b</i><b>[" + a.v.length + " octets" + (a.v.length ? " : " + esc(a.v.slice(0, 12).join(",")) + (a.v.length > 12 ? ",…" : "") : "") + "]</b>";
+  return "<i>" + a.t + "</i><b>" + esc(a.t === "s" ? '"' + a.v + '"' : a.t === "f" ? (Math.round(a.v * 1e4) / 1e4) : a.v) + "</b>";
+}
+function renderLog() {
+  const rows = SIM.rows.filter(r => DEVICE.flux[r.flux] && DEVICE.flux[r.flux].on);
+  $("cntMon").textContent = SIM.rows.length ? " " + SIM.rows.length : "";
+  if (!rows.length) { $("log").innerHTML = '<div class="empty">' + esc(DEVICE.emptyLog || "Aucun message pour l'instant.") + "</div>"; return; }
+  $("log").innerHTML = "<table>" + rows.slice(0, 200).map(r => {
+    const f = DEVICE.flux[r.flux];
+    return '<tr class="' + (r.lost ? "lost" : "") + '"><td class="t">' + r.t + '</td><td class="f"><span style="background:' + f.color + '">' + (r.flux === "in" ? "↓ " : "↑ ") + f.label + '</span></td><td class="d">' + esc(r.dest) + '</td><td class="a">' + esc(r.addr) + ' <span class="args">' + r.args.map(fmtArg).join(" ") + "</span>"
+      + (r.lost ? " — non reçu : l'appareil n'est pas joignable" : "") + (r.note ? ' <span class="args">— ' + esc(r.note) + "</span>" : "") + "</td></tr>";
+  }).join("") + "</table>";
+}
+function renderLegend() {
+  $("legend").innerHTML = Object.entries(DEVICE.flux).map(([k, f]) => '<label><input type="checkbox" data-flux="' + k + '"' + (f.on ? " checked" : "") + '><span class="dot" style="background:' + f.color + '"></span>' + f.label + "</label>").join("");
+}
+function renderSerial() { const el = $("serial"); el.textContent = SIM.serialLines.join("\n"); el.scrollTop = el.scrollHeight; }
+let viewing = null;
+function renderFiles() {
+  const paths = [...SIM.flash.keys()];
+  $("cntFs").textContent = paths.length ? " " + paths.length : "";
+  if (!paths.length) { $("files").innerHTML = '<tr><td style="font-family:var(--font-body);color:var(--muted)">La flash est vide : réglages d\'usine.</td></tr>'; $("fileView").innerHTML = ""; return; }
+  $("files").innerHTML = '<tr><th>Fichier</th><th style="text-align:right">Octets</th><th></th></tr>' + paths.map(p => "<tr><td>" + esc(p) + '</td><td class="n">' + (DEVICE.fileSize ? DEVICE.fileSize(p) : new Blob([SIM.flash.get(p)]).size) + '</td><td style="text-align:right"><button type="button" data-view="' + esc(p) + '">Voir</button></td></tr>').join("");
+  if (viewing && SIM.flash.has(viewing)) renderFileView(viewing); else $("fileView").innerHTML = "";
+}
+function renderFileView(p) {
+  viewing = p;
+  if (DEVICE.fileView) { const h = DEVICE.fileView(p); if (h) { $("fileView").innerHTML = '<div class="fileview" style="white-space:normal">' + h + "</div>"; return; } }
+  const c = SIM.flash.get(p);
+  const lines = c.replace(/\r?\n$/, "").split(/\r?\n/);
+  const roles = DEVICE.fileRoles ? DEVICE.fileRoles(p, lines) : [];
+  $("fileView").innerHTML = '<div class="fileview"><div class="why">' + esc(p) + (DEVICE.fileNote ? " — " + esc(DEVICE.fileNote(p)) : "") + "</div><ol>" + lines.map((l, i) => "<li>" + esc(l) + (roles[i] ? '  <span class="role">← ' + esc(roles[i]) + "</span>" : "") + "</li>").join("") + "</ol></div>";
+}
+function renderAll() {
+  if (DEVICE.render) DEVICE.render();
+  renderFiles();
+  $("fromLine").textContent = SIM.online() ? "Depuis l'ordinateur de régie " + SIM.pcIP() + " vers " + SIM.ip() + " (comme Protokol ou Pure Data)." : "L'appareil n'est pas joignable : les messages seront perdus.";
+  $("powerOff").textContent = SIM.power ? "Éteindre" : "Allumer";
+  $("housing").classList.toggle("off", !SIM.power);
+}
+
+/* =====================================================================
+   Événements communs
+   ===================================================================== */
+function sendFromComputer(text) {
+  const m = parseOSC(text.trim());
+  if (!m) { const el = $("oscInput"); el.style.borderColor = "var(--err)"; setTimeout(() => { el.style.borderColor = ""; }, 1200); return false; }
+  const port = $("oscPort") ? +$("oscPort").value : 8888;
+  SIM.receive(m.address, m.args, SIM.pcIP(), port, SIM.ip());
+  return true;
+}
+function initCommon() {
+  $("reboot").onclick = () => SIM.reboot(900);
+  $("powerOff").onclick = () => { if (SIM.power) SIM.powerOff(); else SIM.boot(); };
+  $("navBack").onclick = () => web.back();
+  $("navReload").onclick = () => web.render();
+  const screen = document.querySelector(".screen");
+  const mh = document.createElement("div"); mh.id = "modalHost"; mh.hidden = true; screen.appendChild(mh);
+  screen.addEventListener("click", e => {
+    const d = e.target.closest("[data-dlg]");
+    if (d) {
+      const cur = web.dlg[0];
+      if (d.dataset.dlg === "copy") { try { navigator.clipboard.writeText(cur.pre).catch(() => {}); } catch (x) {} return; }
+      const inp = $("dlgInput"); const pv = inp ? inp.value : null;
+      web.dlg.shift(); web.renderDlg();
+      if (cur && cur.kind === "prompt" && cur.done) { cur.done(d.dataset.dlg === "ok" ? pv : null); return; }
+      if (cur && cur.kind === "confirm") { if (d.dataset.dlg === "ok") { if (cur.ok) cur.ok(); } else if (cur.cancel) cur.cancel(); }
+      return;
+    }
+    const t = e.target.closest("[data-go],[data-act],[data-sys],[data-ssid]");
+    if (!t) return;
+    if (t.dataset.go) { e.preventDefault(); web.go(t.dataset.go); }
+    else if (t.dataset.sys === "portalSave") { const s = $("wmS").value.trim() || "Régie"; SIM.wifiCreds = { ssid: s }; SIM.save(); web.text("Credentials Saved. Trying to connect ESP to network. If it fails reconnect to AP to try again"); SIM.reboot(1500); }
+    else if (t.dataset.sys === "portalExit") web.text("Exiting");
+    else if (t.dataset.ssid) $("wmS").value = t.dataset.ssid;
+    else if (t.dataset.act && DEVICE.acts[t.dataset.act]) { DEVICE.acts[t.dataset.act](t, e); }
+  });
+  screen.addEventListener("change", e => { if (DEVICE.onChange) DEVICE.onChange(e); });
+  screen.addEventListener("input", e => { if (DEVICE.onInput) DEVICE.onInput(e); });
+  screen.addEventListener("submit", e => { e.preventDefault(); if (DEVICE.onSubmit) DEVICE.onSubmit(e); });
+  $("sendForm").addEventListener("submit", e => { e.preventDefault(); if (sendFromComputer($("oscInput").value)) $("oscInput").select(); });
+  $("chips").innerHTML = DEVICE.chips.map(c => '<button type="button" data-osc="' + esc(c) + '">' + esc(c) + "</button>").join("");
+  $("chips").addEventListener("click", e => { const b = e.target.closest("[data-osc]"); if (b) { $("oscInput").value = b.dataset.osc; sendFromComputer(b.dataset.osc); } });
+  $("legend").addEventListener("change", e => { const k = e.target.dataset.flux; if (k) { DEVICE.flux[k].on = e.target.checked; renderLog(); } });
+  $("clearLog").onclick = () => { SIM.rows.length = 0; renderLog(); };
+  $("clearSerial").onclick = () => { SIM.serialLines.length = 0; renderSerial(); };
+  $("files").addEventListener("click", e => { const b = e.target.closest("[data-view]"); if (b) renderFileView(b.dataset.view); });
+  $("wipeFlash").onclick = () => { SIM.flash = new Map(); SIM.wifiCreds = DEVICE.noWifiManager ? null : { ssid: "Régie" }; SIM.extra = {}; viewing = null; SIM.save(); if (DEVICE.onWipe) DEVICE.onWipe(); SIM.reboot(600); };
+  document.querySelectorAll(".tabs [data-tab]").forEach(b => b.addEventListener("click", () => {
+    document.querySelectorAll(".tabs [data-tab]").forEach(x => x.setAttribute("aria-selected", x === b ? "true" : "false"));
+    document.querySelectorAll("[data-panel]").forEach(p => { p.hidden = p.dataset.panel !== b.dataset.tab; });
+    if (b.dataset.tab === "ser") renderSerial();
+  }));
+  SIM.load();
+  renderLegend();
+  if (DEVICE.init) DEVICE.init();
+  SIM.boot();
+}
+
+/* =====================================================================
+   SNIFFER (SNIFFER/SNIFFER.ino, sniffer-v0b24)
+   ===================================================================== */
+const SN = {
+  version: "sniffer-v0b24", DEVICE_NAME: "/CTRL/StuART_SNIFFER/SNIFFER",
+  devices: [], logBuffer: Array(20).fill(""), logIndex: 0, uiVersion: 1,
+  restore: false, autostart: true, seqNames: Array(64).fill(""),
+  player: { active: false, events: [], idx: 0, next: 0 },
+  switchAP: false, refreshMs: 1000
+};
+function addLog(m) { SN.logBuffer[SN.logIndex] = m; SN.logIndex = (SN.logIndex + 1) % 20; SN.uiVersion++; }
+const seqPath = i => "/seq/" + String(i).padStart(2, "0");
+function findSequence(name) { if (!name) return -1; return SN.seqNames.indexOf(name); }
+const cleanName = n => String(n).replace(/[\r\n]/g, "").trim();
+
+/* ---------- appareils virtuels ---------- */
+function makePeer(o) {
+  const p = Object.assign({ online: true, listen: [8888], got: [], hello: null }, o);
+  p.name = () => "/CTRL/" + p.type + "/" + p.host;
+  Object.defineProperty(p, "ip", { get() { return (SIM.mode === "AP" ? "192.168.4." : "192.168.1.") + p.last; } });
+  p.say = (addr, args, toIp, port) => { if (p.online && SIM.online()) SIM.receive(addr, args, p.ip, port, toIp); };
+  p.sendHello = () => { clearTimeout(p.hello); p.hello = setTimeout(() => p.say(p.name() + "/helloworld", [sA(p.ip), iA(8888)], "255.255.255.255", 8889), 50 + rnd(4950)); };
+  p.recv = (addr, args) => {
+    p.got.unshift(now().slice(0, 8) + "  " + addr + " " + args.map(a => a.t === "s" ? '"' + a.v + '"' : a.v).join(" "));
+    p.got.length = Math.min(p.got.length, 4);
+    if (addr === "/helloworld") p.sendHello();
+    else if (addr === "/memory/recall" || addr.startsWith("/memory/recall/")) {
+      const n = addr.length > 15 ? addr.slice(15) : getStr(args, 0);
+      if (n !== null) setTimeout(() => p.say(p.name() + "/read/memory", [sA(p.mems.includes(n) ? n : "Erreur : fichier inexistant")], "255.255.255.255", 8889), 20);
+    }
+    renderPeers();
+  };
+  return p;
+}
+SIM.peers = [
+  makePeer({ type: "StuART_BOITACLIK", host: "BOITACLIK", last: 51, mems: ["Scene1", "Scene2"] }),
+  makePeer({ type: "StuART_WS2812B", host: "Pixled", last: 52, mems: ["rouge", "bleu", "autostart"] }),
+  makePeer({ type: "StuART_BOITADMX", host: "BOITADMX", last: 53, mems: ["cue1", "cue2"] })
+];
+function renderPeers() {
+  $("cntNet").textContent = " " + SIM.peers.filter(p => p.online).length;
+  $("peers").innerHTML = SIM.peers.map((p, i) => '<div class="peer"><div class="row" style="justify-content:space-between"><span class="nm">' + esc(p.name()) + '</span><span class="pill ' + (p.online ? "on" : "off") + '">' + (p.online ? "en ligne" : "hors ligne") + "</span></div>"
+    + '<div class="note" style="margin:0">' + p.ip + ":8888 · mémoires : " + p.mems.map(esc).join(", ") + "</div>"
+    + (p.got.length ? '<div class="note" style="margin:0;font-family:var(--font-mono);font-size:11.5px">' + p.got.map(esc).join("<br>") + "</div>" : "")
+    + '<div class="row"><button class="btn small ghost" data-peer="' + i + '" data-do="power">' + (p.online ? "Débrancher" : "Brancher") + '</button><button class="btn small ghost" data-peer="' + i + '" data-do="boot"' + (p.online ? "" : " disabled") + ">Redémarrer (helloworld)</button></div></div>").join("");
+}
+
+/* ---------- OSC sortant ---------- */
+// addOscArgs : 12 → int, 0.5 → float, texte ou "texte avec espaces" → string
+function addOscArgs(args) {
+  const out = []; let i = 0; const n = args.length;
+  while (i < n) {
+    while (i < n && args[i] === " ") i++;
+    if (i >= n) break;
+    let token, quoted = false;
+    if (args[i] === '"') { quoted = true; let end = args.indexOf('"', i + 1); if (end < 0) end = n; token = args.substring(i + 1, end); i = end + 1; }
+    else { let end = args.indexOf(" ", i); if (end < 0) end = n; token = args.substring(i, end); i = end; }
+    if (quoted) { out.push(sA(token)); continue; }
+    let digits = false, dot = false, number = true;
+    for (let j = 0; j < token.length; j++) { const c = token[j]; if (j === 0 && (c === "-" || c === "+")) continue; if (c >= "0" && c <= "9") digits = true; else if (c === "." && !dot) dot = true; else { number = false; break; } }
+    if (number && digits && !dot) out.push(iA(toInt(token)));
+    else if (number && digits && dot) out.push(fA(parseFloat(token)));
+    else out.push(sA(token));
+  }
+  return out;
+}
+const devPort = d => d.port || 8888;
+function sendToDevice(d, addr, args) { SIM.send("dev", d.ip, devPort(d), addr, addOscArgs(args)); }
+function sendHelloWorld() { SIM.send("broadcast", SIM.bcast(), 8889, SN.DEVICE_NAME + "/helloworld", [sA(SIM.ip()), iA(8888)]); }
+function handleScan() { SIM.send("broadcast", SIM.bcast(), 8888, "/helloworld", [sA(SIM.ip())]); }
+function restoreDevice(d) {
+  if (!SN.restore) { SIM.serial("restoreDevice() ignoré (g_restoreEnabled = false)"); return; }
+  if (d.memory.length > 0) { SIM.send("dev", d.ip, devPort(d), "/memory/recall", [sA(d.memory)]); addLog("Restore message sent to " + d.deviceName); SIM.serial("Restore message sent to " + d.deviceName); }
+}
+function extractDeviceName(address, suffix) { const pos = address.lastIndexOf(suffix); if (pos < 0) return ""; const s = address.lastIndexOf("/", pos - 1); if (s < 0) return ""; return address.substring(s + 1, pos); }
+
+/* ---------- OSC entrant (handleOscMessage) ---------- */
+function argStr(a) { return a.t === "i" ? String(a.v) : a.t === "f" ? a.v.toFixed(2) : a.t === "s" ? a.v.slice(0, 63) : a.t === "b" ? "[blob]" : "[unknown]"; }
+DEVICE.onOSC = function (address, args, fromIp, port) {
+  addLog("Port " + port + " - Msg: " + address + " Args: " + args.map(argStr).join(", ") + " from " + fromIp);
+  if (address === "/helloworld") sendHelloWorld();
+  else if (address.endsWith("/helloworld")) {
+    const devName = extractDeviceName(address, "/helloworld");
+    if (devName === "" || args.length < 2) return;
+    const ip = (getStr(args, 0) || "").slice(0, 63), portVal = argInt(args, 1);
+    if (ip === SIM.ip()) return;
+    addLog("Update Hello: " + devName + " - IP: " + ip + " Port: " + portVal);
+    let d = SN.devices.find(x => x.deviceName === devName);
+    if (d) { d.ip = ip; d.port = portVal; }
+    else if (SN.devices.length < 64) { d = { deviceName: devName, ip, port: portVal, memory: "" }; SN.devices.push(d); }
+    SN.uiVersion++;
+    if (d) restoreDevice(d);
+  }
+  else if (address === "/scan") handleScan();
+  else if (address === "/restartAP") { addLog("Commande OSC /restartAP reçue"); SIM.serial("Identifiants WiFiManager effacés, redémarrage"); SIM.wifiManagerReset(); }
+  else if (address === "/autostart") { if (!args.length) return; saveAutostart(argInt(args, 0) !== 0); addLog("Autostart " + (SN.autostart ? "ON" : "OFF")); }
+  else if (address.indexOf("/read/memory") >= 0) {
+    const devName = extractDeviceName(address, "/read/memory");
+    if (devName === "" || args.length < 1) return;
+    const mem = (getStr(args, 0) || "").slice(0, 63);
+    addLog("Update Memory: " + devName + " -> " + mem);
+    const d = SN.devices.find(x => x.deviceName === devName); if (d) d.memory = mem;
+  }
+  else if (address === "/memory/recall" || address.startsWith("/memory/recall/")) {
+    let name;
+    if (address.length > 15) name = address.substring(15);
+    else { if (!isStr(args, 0)) return; name = args[0].v.slice(0, 63); }
+    startSequenceByName(name, "OSC");
+  }
+  else if (address === "/myIP") { SIM.send("reply", fromIp, 8888, "/yourIP", [sA(fromIp)]); addLog("Réponse /yourIP envoyée à " + fromIp + ":8888"); }
+  else SIM.serial("Adresse non reconnue: " + address);
+};
+
+/* ---------- séquences ---------- */
+function writeSequenceFile(i, name, seq) { SIM.fs.write(seqPath(i), name + "\n" + seq); return true; }
+function readSequenceText(i) { const c = SIM.fs.read(seqPath(i)); if (c === undefined) return null; const k = c.indexOf("\n"); return k < 0 ? "" : c.slice(k + 1); }
+function saveAutostart(on) { SN.autostart = on; SIM.fs.write("/autostart", on ? "1" : "0"); }
+function startSequenceFromText(text) {
+  const P = SN.player; P.active = false; P.idx = 0; P.events = [];
+  let start = 0;
+  while (start < text.length && P.events.length < 64) {
+    let end = text.indexOf("\n", start), line;
+    if (end === -1) { line = text.substring(start); start = text.length; } else { line = text.substring(start, end); start = end + 1; }
+    line = line.trim();
+    if (!line.length) continue;
+    const s1 = line.indexOf(" "); if (s1 === -1) continue;
+    const delay = Math.max(0, toInt(line.substring(0, s1)));
+    let rest = line.substring(s1 + 1).trim();
+    const s2 = rest.indexOf(" "); if (s2 === -1) continue;
+    const dev = rest.substring(0, s2); let rest2 = rest.substring(s2 + 1).trim();
+    const s3 = rest2.indexOf(" ");
+    const addr = s3 === -1 ? rest2 : rest2.substring(0, s3), arg = s3 === -1 ? "" : rest2.substring(s3 + 1).trim();
+    P.events.push({ delay, dev, addr, arg });
+  }
+  if (P.events.length) { P.active = true; P.next = performance.now() + P.events[0].delay; addLog("Sequence started with " + P.events.length + " events"); renderPlayer(); return true; }
+  addLog("Sequence parsing failed: no events found"); renderPlayer(); return false;
+}
+function startSequenceByName(name, source) {
+  const idx = findSequence(name);
+  if (idx < 0) { addLog("Sequence memory not found (" + source + "): " + name); return false; }
+  const t = readSequenceText(idx);
+  if (t !== null && startSequenceFromText(t)) { addLog("Sequence recalled (" + source + "): " + name); return true; }
+  addLog("Sequence recall failed (" + source + "): " + name); return false;
+}
+function updateSequencePlayer() {
+  const P = SN.player; if (!P.active || !SIM.online()) return;
+  const t = performance.now(); if (t < P.next) return;
+  const ev = P.events[P.idx];
+  if (ev.dev === "localhost" && ev.addr === "/memory/recall") { startSequenceByName(ev.arg.replace(/"/g, "").trim(), "localhost"); return; }
+  else if (ev.dev === "localhost" && ev.addr === "/scan") handleScan();
+  else {
+    const d = SN.devices.find(x => x.deviceName === ev.dev);
+    if (d) { sendToDevice(d, ev.addr, ev.arg); addLog("Sequence event sent: " + ev.addr + " " + ev.arg + " to " + d.deviceName + " (" + d.ip + ":" + devPort(d) + ")"); }
+    else addLog("Erreur sequence : Device '" + ev.dev + "' non trouvé");
+  }
+  P.idx++;
+  if (P.idx < P.events.length) P.next = t + P.events[P.idx].delay;
+  else { P.active = false; addLog("Sequence terminée"); }
+  renderPlayer();
+}
+function renderPlayer() {
+  const P = SN.player;
+  if (!P.events.length) { $("playerBox").innerHTML = '<p class="note" style="margin:0">Aucune séquence lancée. Format d\'une ligne : <code>délai(ms) NomAppareil /adresse arg…</code></p>'; return; }
+  $("playerBox").innerHTML = '<p class="note" style="margin:0 0 6px">' + (P.active ? "En cours : événement " + (P.idx + 1) + " / " + P.events.length : "Terminée (" + P.events.length + " événements)") + '</p><table class="mini"><tr><th>#</th><th>Délai</th><th>Appareil</th><th>Message</th></tr>'
+    + P.events.map((e, i) => '<tr style="' + (P.active && i === P.idx ? "background:#eef3ff" : i < P.idx || !P.active ? "color:var(--muted)" : "") + '"><td>' + (i + 1) + "</td><td>" + e.delay + "</td><td>" + esc(e.dev) + "</td><td>" + esc(e.addr + " " + e.arg) + "</td></tr>").join("") + "</table>";
+}
+
+/* ---------- démarrage (setup) ---------- */
+DEVICE.boot = function () {
+  SN.devices = []; SN.logBuffer = Array(20).fill(""); SN.logIndex = 0; SN.uiVersion = 1; SN.restore = false; SN.player = { active: false, events: [], idx: 0, next: 0 };
+  SN.seqNames = Array(64).fill("");
+  for (let i = 0; i < 64; i++) { const c = SIM.fs.read(seqPath(i)); if (c !== undefined) SN.seqNames[i] = cleanName(c.split("\n")[0]); }
+  SIM.serial("Séquences en mémoire : " + SN.seqNames.filter(Boolean).length);
+  const a = SIM.fs.read("/autostart"); SN.autostart = a === undefined ? true : a[0] !== "0";
+  SN.switchAP = !!SIM.extra.switchAP;
+  SIM.serial("Mode WiFi sélectionné au démarrage : " + (SN.switchAP ? "AP" : "STA"));
+  if (SN.switchAP) { SIM.mode = "AP"; SIM.serial(""); SIM.serial("Mode AP actif"); SIM.serial("SSID : SNIFFER-AP"); SIM.serial("Mot de passe : password"); SIM.serial("IP : " + SIM.AP_IP); }
+  else { SIM.serial(""); SIM.serial("Mode STA / WiFiManager actif"); SIM.serial("Portail de configuration si nécessaire : SNIFFER"); if (!SIM.autoConnect("SNIFFER")) return; SIM.serial("SSID : " + SIM.wifiCreds.ssid); SIM.serial("IP : " + SIM.STA_IP); }
+  SIM.serial("Réseau WiFi prêt"); SIM.serial("Mode = " + (SN.switchAP ? "AP" : "STA")); SIM.serial("SSID = " + (SN.switchAP ? "SNIFFER-AP" : SIM.wifiCreds.ssid)); SIM.serial("IP = " + SIM.ip()); SIM.serial("Serveur web démarré");
+  handleScan();
+  SIM.send("broadcast", SIM.bcast(), 8889, "/master/helloworld", [sA(SIM.ip())]);
+  SIM.serial("IP = " + SIM.ip());
+  sendHelloWorld();
+  SIM.serial("Message OSC broadcast envoyé");
+  if (SN.autostart && findSequence("autostart") >= 0) SIM.serial(startSequenceByName("autostart", "autostart") ? "Autostart sequence launched" : "Failed to launch autostart sequence");
+  SIM.every(updateSequencePlayer, 4);
+  SIM.every(() => { if (web.path === "/" && SN.uiVersion !== SN.shownV) refreshRoot(); }, 250);
+  renderPlayer();
+};
+DEVICE.onPowerOff = function () { SIM.peers.forEach(p => clearTimeout(p.hello)); };
+DEVICE.apSSID = () => "SNIFFER-AP";
+
+/* ---------- pages web ---------- */
+function tableAndLog() {
+  let h = "<div class='col2'><h2>Table des Devices</h2><table><tr><th>DeviceName</th><th>IP</th><th>Port</th><th>Memory</th></tr>";
+  if (!SN.devices.length) h += "<tr><td colspan='4'>Aucun device : lancer un Scan</td></tr>";
+  SN.devices.forEach(d => { h += "<tr><td>" + esc(d.deviceName) + "</td><td><a>" + esc(d.ip) + "</a></td><td>" + d.port + "</td><td>" + esc(d.memory) + "</td></tr>"; });
+  h += "</table></div><div class='col2'><h2>Logs</h2><pre>";
+  for (let i = 0; i < 20; i++) { const l = SN.logBuffer[(SN.logIndex + i) % 20]; if (l) h += esc(l) + "\n"; }
+  return h + "</pre></div>";
+}
+let rootTimer = 0;
+function refreshRoot() { const c = $("snContent"); if (c) { c.innerHTML = tableAndLog(); SN.shownV = SN.uiVersion; } }
+const PAGES = {};
+PAGES["/"] = () => {
+  SN.shownV = SN.uiVersion;
+  return "<div class='esp sn'><div class='container'><div class='toolbar'>"
+    + "<button class='btn' data-go='/send'>Test</button><button class='btn' data-go='/sequences'>Sequences</button><button class='btn' data-go='/quicklink'>QuickLink</button><button class='btn' data-act='scan'>Scan</button><button class='btn' data-go='/fsinfo'>Espace LittleFS</button><button class='btn' data-act='resetWifi'>Reset WiFi</button></div>"
+    + "<div class='card' style='margin:8px 0;display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:center'>"
+    + "<div><label for='speedSel'><strong>Vitesse de rafraîchissement</strong></label><br><select id='speedSel'><option value='lent'" + (SN.refreshMs === 2000 ? " selected" : "") + ">Lent</option><option value='standard'" + (SN.refreshMs === 1000 ? " selected" : "") + ">Standard</option><option value='rapide'" + (SN.refreshMs === 500 ? " selected" : "") + ">Rapide</option></select> <span class='status' id='speedLabel'>" + (SN.refreshMs === 2000 ? "lent" : SN.refreshMs === 500 ? "rapide" : "standard") + " (" + SN.refreshMs + " ms)</span></div>"
+    + "<div><strong>restoreDevice</strong> <button class='btn' data-act='toggleRestore'>On/Off</button> <span class='status'>(état: <span id='restoreStatus'>" + (SN.restore ? "ON" : "OFF") + "</span>)</span></div>"
+    + "<div class='status'><strong>WiFi</strong> : mode " + (SN.switchAP ? "AP" : "STA") + " — " + esc(SN.switchAP ? "SNIFFER-AP" : SIM.wifiCreds.ssid) + " — " + SIM.ip() + "</div></div>"
+    + "<div id='snContent'>" + tableAndLog() + "</div><footer>Version : " + SN.version + "</footer></div></div>";
+};
+PAGES["/send"] = () => "<div class='esp raw'><h2>Envoyer un message OSC</h2><form data-form='sendOne'><h3>Message unique</h3><label for='device'>Sélectionnez le device:</label><br><select id='device'>"
+  + SN.devices.map(d => "<option value='" + esc(d.deviceName) + "'>" + esc(d.deviceName) + "</option>").join("") + "</select><br><br>"
+  + "<label for='address'>Adresse OSC:</label><br><input type='text' id='address' value='/example'><br><br>"
+  + "<label for='argument'>Arguments (séparés par des espaces, \"texte avec espaces\" entre guillemets) :</label><br><input type='text' id='argument' value='argument'><br><br><input type='submit' value='Envoyer'></form><hr>"
+  + "<form data-form='sendSeq'><h3>Séquence OSC</h3><p>Entrez plusieurs lignes au format :</p><p><code>delay DeviceName /oscAddress arg1 arg2 ...</code></p><textarea id='sequenceSend' rows='12'></textarea><br><br><input type='submit' value='Envoyer la séquence'></form></div>";
+PAGES["/sequences"] = () => {
+  const names = SN.seqNames.filter(Boolean);
+  return "<div class='esp raw'><h2>Gestion des Mémoires de Séquences</h2><div style='font-size:13px;line-height:1.3;margin:4px 0 12px'><div><strong>RemoteOSC</strong> => <code>/memory/recall MemoryName</code></div><div><strong>RemoteLocal</strong> => <code>DeviceName = localhost</code></div></div>"
+    + "<h3>Sélection d'une mémoire</h3><label for='memorySelect'>Mémoire à éditer :</label><br><select id='memorySelect' style='min-width:220px;padding:4px'><option value=''>-- nouvelle mémoire --</option>"
+    + names.map(n => "<option value='" + esc(n) + "'>" + esc(n) + "</option>").join("") + "</select>"
+    + "<div class='toolbar'><button type='button' class='btn' data-act='seqRecall'>Rappeler</button><button type='button' class='btn' data-act='seqDownload'>Télécharger</button><button type='button' class='btn' data-act='seqDelete'>Supprimer</button></div>"
+    + "<h3>Enregistrer/Modifier une mémoire</h3><div style='font-size:12px;line-height:1.35;margin:4px 0 12px'><div><strong>SequenceLine : </strong> => <code>Wait(ms) DeviceName /adresse/osc Arg1 Arg2 ...</code></div><div><strong>Arguments : </strong> => <code>12</code> int, <code>0.5</code> float, <code>texte</code> ou <code>\"texte avec espaces\"</code> string</div><div><strong>Example : </strong> => <code>100 DeviceName /memory/recall MemoryName</code></div><div><strong>Example : </strong> => <code>0 localhost /memory/recall autostart</code></div></div>"
+    + "<form data-form='saveSeq'><label for='name'>Nom de la séquence:</label><br><input type='text' id='name' style='width:100%;padding:4px'><br><br><label for='sequence'>Contenu de la séquence (plusieurs lignes):</label><br><textarea id='sequence' rows='14'></textarea><br><br><input type='submit' class='btn' value='Enregistrer'></form>"
+    + "<p><a data-go='/'><strong>Retour</strong></a></p><footer>Version : " + SN.version + "</footer></div>";
+};
+PAGES["/quicklink"] = () => {
+  const names = SN.seqNames.filter(Boolean);
+  return "<div class='esp ql'><h2>QuickLink</h2><p>Boutons d'exécution directe des mémoires existantes.</p><div class='grid'>"
+    + (names.length ? names.map(n => "<button type='button' class='btn' data-act='quick' data-name='" + esc(n) + "'>" + esc(n) + "</button>").join("") : "<p>Aucune mémoire enregistrée.</p>")
+    + "</div><p style='margin-top:20px'><a data-go='/'><strong>Retour</strong></a></p><footer style='font-size:11px;color:#6b7280'>Version : " + SN.version + "</footer></div>";
+};
+PAGES["/fsinfo"] = () => {
+  let blocks = 2; for (const [p, c] of SIM.flash) blocks += Math.max(1, Math.ceil(new Blob([c]).size / 8192));
+  const total = 1024 * 1024, used = Math.min(total, blocks * 8192);
+  return "<div class='esp sn'><div class='container'><h2>Informations sur le système de fichiers LittleFS</h2><ul><li><strong>Taille totale :</strong> " + (total / 1024) + " Ko</li><li><strong>Taille utilisée :</strong> " + Math.floor(used / 1024) + " Ko</li><li><strong>Blocs disponibles :</strong> " + (total - used) + " octets</li><li><strong>Nom du système :</strong> LittleFS</li></ul><p><a data-go='/'>Retour</a></p><footer>Version : " + SN.version + "</footer></div></div>";
+};
+function page(title, body) { return "<div class='esp raw'>" + body + "</div>"; }
+DEVICE.pages = PAGES;
+DEVICE.afterRender = function (p) {
+  if (p === "/sequences") { const names = SN.seqNames.filter(Boolean); if (names.length) { $("memorySelect").value = names[0]; loadSelectedSequence(); } }
+};
+function loadSelectedSequence() {
+  const n = $("memorySelect").value; $("name").value = n; $("sequence").value = "";
+  if (n) { const i = findSequence(n); const t = i >= 0 ? readSequenceText(i) : null; if (t !== null) $("sequence").value = t; }
+}
+DEVICE.onChange = function (e) {
+  if (e.target.id === "memorySelect") loadSelectedSequence();
+  else if (e.target.id === "speedSel") { const v = e.target.value; SN.refreshMs = v === "lent" ? 2000 : v === "rapide" ? 500 : 1000; $("speedLabel").textContent = v + " (" + SN.refreshMs + " ms)"; }
+};
+function htmlResult(h2, back) { return "<div class='esp raw'><h2>" + h2 + "</h2><p><a data-go='" + back + "'>Retour</a></p></div>"; }
+function showHtml(html, url) { PAGES["/result"] = () => html; web.go("/result"); web.urlOverride = url; $("url").textContent = "http://" + web.host() + url; }
+DEVICE.acts = {
+  scan() { handleScan(); web.alert("Scan message broadcasted"); },
+  toggleRestore() { SN.restore = !SN.restore; addLog("restoreDevice " + (SN.restore ? "ENABLED" : "DISABLED")); $("restoreStatus").textContent = SN.restore ? "ON" : "OFF"; },
+  resetWifi() { web.confirm("Effacer les identifiants WiFi et redémarrer ?", () => { web.text("Identifiants WiFi effacés. Redémarrage...", "/restartAP"); SIM.serial("Identifiants WiFiManager effacés, redémarrage"); setTimeout(() => SIM.wifiManagerReset(), 250); }); },
+  seqRecall() {
+    const n = $("memorySelect").value, found = findSequence(n) >= 0;
+    startSequenceByName(n, "button");
+    showHtml("<div class='esp raw'><h2>" + (found ? "Séquence '" + esc(n) + "' lancée" : "Séquence non trouvée: " + esc(n)) + "</h2><p><a data-go='/sequences'>Retour</a></p><footer>Version : " + SN.version + "</footer></div>", "/recall_sequence");
+  },
+  seqDownload() {
+    const n = $("memorySelect").value, i = findSequence(n), t = i >= 0 ? readSequenceText(i) : null;
+    if (!n) return web.text("Séquence introuvable", "/download_sequence?name=");
+    if (t === null) return web.text("Séquence introuvable", "/download_sequence?name=" + encodeURIComponent(n));
+    web.alert("Téléchargement de « " + n + ".sniff » (dans le simulateur, le fichier s'affiche ici) :", t);
+  },
+  seqDelete() {
+    web.confirm("Êtes-vous sûr de vouloir supprimer cette séquence ?", () => {
+      const n = $("memorySelect").value, i = findSequence(n);
+      if (i >= 0) { SIM.fs.remove(seqPath(i)); SN.seqNames[i] = ""; }
+      showHtml(htmlResult(i >= 0 ? "Séquence supprimée : " + esc(n) : "Séquence non trouvée : " + esc(n), "/sequences"), "/delete_sequence");
+    });
+  },
+  quick(el) { startSequenceByName(el.dataset.name, "QuickLink"); web.render(); }
+};
+DEVICE.onSubmit = function (e) {
+  const f = e.target.dataset.form;
+  if (f === "sendOne") {
+    const name = $("device").value, d = SN.devices.find(x => x.deviceName === name);
+    if (!d) return web.text("Device not found", "/send");
+    const addr = $("address").value, arg = $("argument").value;
+    sendToDevice(d, addr, arg); addLog("OSC message sent: " + addr + " " + arg + " to " + d.deviceName + " (" + d.ip + ")");
+    showHtml("<div class='esp raw'><h2>Message OSC envoyé à " + esc(d.deviceName) + "</h2><p>Adresse OSC: " + esc(addr) + "</p><p>Arguments: " + esc(arg) + "</p><p><a data-go='/send'>Retour</a></p></div>", "/send");
+  } else if (f === "sendSeq") {
+    const t = $("sequenceSend").value;
+    if (t.length > 0) { addLog(startSequenceFromText(t) ? "Sequence started via web" : "Sequence start failed via web"); showHtml(htmlResult("Séquence OSC envoyée", "/send"), "/send"); }
+    else { const d = SN.devices.find(x => x.deviceName === ""); web.text("Device not found", "/send"); }
+  } else if (f === "saveSeq") {
+    const name = cleanName($("name").value), seq = $("sequence").value.replace(/\r/g, "");
+    if (!name.length) return web.text("Nom de séquence requis", "/save_sequence");
+    let idx = findSequence(name); if (idx < 0) idx = SN.seqNames.indexOf("");
+    let saved = false; if (idx >= 0 && writeSequenceFile(idx, name, seq)) { SN.seqNames[idx] = name; saved = true; }
+    showHtml(htmlResult(saved ? "Séquence enregistrée : " + esc(name) : idx < 0 ? "Espace mémoire plein (64 séquences)" : "Erreur d'écriture dans la mémoire flash", "/sequences"), "/save_sequence");
+  }
+};
+
+/* ---------- panneaux ---------- */
+DEVICE.flux = {
+  dev: { label: "vers appareil", color: "var(--f-dev)", on: true },
+  broadcast: { label: "broadcast", color: "var(--f-broadcast)", on: true },
+  reply: { label: "réponse", color: "var(--f-control)", on: true },
+  in: { label: "entrant", color: "var(--f-in)", on: true }
+};
+DEVICE.ports = [8888, 8889];
+DEVICE.storeKey = "sniffer-sim-v1";
+DEVICE.emptyLog = "Aucun message. Lancez un Scan depuis la page d'accueil ou envoyez /scan.";
+DEVICE.chips = ["/scan", "/helloworld", "/myIP", "/memory/recall autostart", "/memory/recall/ronde", "/autostart 0", "/autostart 1", "/restartAP"];
+DEVICE.fileRoles = (p, lines) => p.startsWith("/seq/") ? lines.map((l, i) => i === 0 ? "nom de la séquence" : "ligne " + i + " de la séquence") : p === "/autostart" ? ["1 = lancer la séquence « autostart » au démarrage"] : [];
+DEVICE.fileNote = p => p.startsWith("/seq/") ? "une mémoire de séquence par fichier (/seq/00 à /seq/63)" : "";
+DEVICE.render = function () {
+  $("swAP").setAttribute("aria-pressed", SIM.extra.switchAP ? "true" : "false");
+  $("swSTA").setAttribute("aria-pressed", SIM.extra.switchAP ? "false" : "true");
+  $("chipInfo").innerHTML = "ESP8266 · " + esc(SN.version) + "<br>UDP 8888 + 8889<br>" + SN.seqNames.filter(Boolean).length + " séquence(s)";
+  $("stateLine").textContent = !SIM.power ? "hors tension" : SIM.mode === "PORTAL" ? "portail WiFiManager « SNIFFER »" : SIM.ip() + (SN.switchAP ? " · AP SNIFFER-AP" : " · réseau " + SIM.wifiCreds.ssid);
+  $("devInfo").innerHTML = "<dt>Wi-Fi</dt><dd>" + (!SIM.power ? '<span class="pill off">éteint</span>' : SIM.mode === "AP" ? '<span class="pill warn">AP SNIFFER-AP</span>' : SIM.mode === "PORTAL" ? '<span class="pill warn">portail WiFiManager</span>' : '<span class="pill on">réseau « ' + esc(SIM.wifiCreds.ssid) + " »</span>") + "</dd>"
+    + "<dt>DEVICE_NAME</dt><dd>" + SN.DEVICE_NAME + "</dd><dt>Firmware</dt><dd>" + SN.version + "</dd>"
+    + "<dt>Appareils</dt><dd>" + SN.devices.length + " dans la table</dd>"
+    + "<dt>restoreDevice</dt><dd>" + (SN.restore ? '<span class="pill on">ON</span>' : '<span class="pill off">OFF</span>') + "</dd>"
+    + "<dt>autostart</dt><dd>" + (SN.autostart ? '<span class="pill on">ON</span>' : '<span class="pill off">OFF</span>') + (findSequence("autostart") >= 0 ? " séquence présente" : " aucune séquence « autostart »") + "</dd>";
+  renderPeers(); renderPlayer();
+};
+DEVICE.init = function () {
+  $("swAP").onclick = () => { SIM.extra.switchAP = true; SIM.save(); renderAll(); };
+  $("swSTA").onclick = () => { SIM.extra.switchAP = false; SIM.save(); renderAll(); };
+  $("peers").addEventListener("click", e => {
+    const b = e.target.closest("[data-peer]"); if (!b) return;
+    const p = SIM.peers[+b.dataset.peer];
+    if (b.dataset.do === "power") { p.online = !p.online; if (p.online) p.sendHello(); else clearTimeout(p.hello); }
+    else p.sendHello();
+    renderPeers();
+  });
+  // Exemple de départ (si la flash est vierge) : une séquence « ronde »
+  if (!SIM.extra.seeded) {
+    SIM.extra.seeded = true;
+    if (![...SIM.flash.keys()].some(k => k.startsWith("/seq/"))) SIM.flash.set("/seq/00", "ronde\n0 BOITACLIK /memory/recall Scene1\n1500 Pixled /memory/recall rouge\n1500 Pixled /ALUM 0 7 2000 0 0 255\n3000 BOITADMX /memory/recall cue1");
+    SIM.save();
+  }
+};
+
+initCommon();
+</script>
+</body>
+</html>
